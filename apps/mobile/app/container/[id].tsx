@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -50,9 +51,11 @@ function parseDollarsToCents(raw: string): number | null {
 }
 
 export default function ContainerDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, autoCapture } = useLocalSearchParams<{ id: string; autoCapture?: string }>();
   const router = useRouter();
   const { activeWorkspaceId } = useWorkspace();
+  const autoCaptureTriggeredRef = useRef(false);
+  const pendingResultCheckedRef = useRef(false);
   const [container, setContainer] = useState<ContainerDetail | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -227,6 +230,38 @@ export default function ContainerDetailScreen() {
       await processAsset(picked.assets[0]);
     }
   };
+
+  useEffect(() => {
+    if (!container || pendingResultCheckedRef.current || Platform.OS !== "android") return;
+    pendingResultCheckedRef.current = true;
+    void (async () => {
+      try {
+        const pending = await ImagePicker.getPendingResultAsync();
+        const item = Array.isArray(pending) ? pending[0] : pending;
+        if (item && "canceled" in item && !item.canceled && item.assets?.[0]) {
+          await processAsset(item.assets[0]);
+        }
+      } catch {
+        // Ignore unavailable or stale pending camera result
+      }
+    })();
+  }, [container]);
+
+  useEffect(() => {
+    if (
+      autoCapture !== "1" ||
+      !container ||
+      container.photos.length > 0 ||
+      autoCaptureTriggeredRef.current
+    ) {
+      return;
+    }
+    autoCaptureTriggeredRef.current = true;
+    const timer = setTimeout(() => {
+      void handleCaptureCamera();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [autoCapture, container]);
 
   const handleApplySuggestedName = async () => {
     if (!container || !suggestedName) return;

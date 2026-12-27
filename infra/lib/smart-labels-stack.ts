@@ -1,18 +1,27 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as cdk from "aws-cdk-lib";
+import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
 import * as apigwv2Authorizers from "aws-cdk-lib/aws-apigatewayv2-authorizers";
 import * as apigwv2Integrations from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import * as budgets from "aws-cdk-lib/aws-budgets";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
+import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
+import * as cloudwatchActions from "aws-cdk-lib/aws-cloudwatch-actions";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as lambdaNodejs from "aws-cdk-lib/aws-lambda-nodejs";
 import * as rds from "aws-cdk-lib/aws-rds";
+import * as route53 from "aws-cdk-lib/aws-route53";
+import * as targets from "aws-cdk-lib/aws-route53-targets";
 import * as s3 from "aws-cdk-lib/aws-s3";
+import * as ses from "aws-cdk-lib/aws-ses";
+import * as sns from "aws-cdk-lib/aws-sns";
+import * as snsSubscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import type { Construct } from "constructs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -21,14 +30,60 @@ const __dirname = path.dirname(__filename);
 export interface SmartLabelsStackProps extends cdk.StackProps {
   /** Override for dev/prod domain. Defaults to the CloudFront domain if unset. */
   appDomain?: string;
+  /** Route 53 Hosted Zone ID for appDomain (required to issue ACM cert, DNS records, and SES identity). */
+  hostedZoneId?: string;
+  /** Verified SES sender email (e.g., noreply@example.com) to wire Cognito email delivery once SES production access is approved. */
+  sesFromEmail?: string;
+  /** Email address to receive AWS Budgets cost alerts. */
+  budgetAlertEmail?: string;
+  /** Monthly USD budget threshold for AWS Budgets alerts (defaults to 50). */
+  monthlyBudgetUsd?: number;
+  /** Email address to receive CloudWatch operational alarm notifications. */
+  alarmAlertEmail?: string;
 }
 
 export class SmartLabelsStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: SmartLabelsStackProps) {
     super(scope, id, props);
 
-    const visionModelProfile = "us.amazon.nova-pro-v1:0";
+    const visionModelProfile =
+      process.env.BEDROCK_VISION_MODEL_ID?.trim() || "us.amazon.nova-pro-v1:0";
     const embedModelId = "amazon.titan-embed-text-v2:0";
+    const hasCustomDomain = Boolean(props?.appDomain && props?.hostedZoneId);
+
+    const hostedZone =
+      props?.appDomain && props?.hostedZoneId
+        ? route53.HostedZone.fromHostedZoneAttributes(this, "AppHostedZone", {
+            hostedZoneId: props.hostedZoneId,
+            zoneName: props.appDomain,
+          })
+        : undefined;
+
+    const appCertificate =
+      hostedZone && props?.appDomain
+        ? new acm.Certificate(this, "AppCertificate", {
+            domainName: props.appDomain,
+            subjectAlternativeNames: [`www.${props.appDomain}`],
+            validation: acm.CertificateValidation.fromDns(hostedZone),
+          })
+        : undefined;
+
+    if (hostedZone && props?.appDomain) {
+      // SES domain identity with automatic Route 53 DKIM records plus SPF/DMARC TXT records
+      new ses.EmailIdentity(this, "SesDomainIdentity", {
+        identity: ses.Identity.publicHostedZone(hostedZone),
+      });
+      new route53.TxtRecord(this, "SesSpfRecord", {
+        zone: hostedZone,
+        recordName: props.appDomain,
+        values: ["v=spf1 include:amazonses.com ~all"],
+      });
+      new route53.TxtRecord(this, "SesDmarcRecord", {
+        zone: hostedZone,
+        recordName: `_dmarc.${props.appDomain}`,
+        values: ["v=DMARC1; p=none;"],
+      });
+    }
 
     // Network: keep existing VPC and subnet definitions unchanged to avoid DB replacement,
     // then strip the NAT Gateway, EIP, and private default routes below (Lambdas use RDS Data API).
@@ -114,11 +169,22 @@ export class SmartLabelsStack extends cdk.Stack {
     }
 
     // Cognito User Pool for email sign-in
+    const userPoolEmail =
+      hasCustomDomain && props?.sesFromEmail && props?.appDomain
+        ? cognito.UserPoolEmail.withSES({
+            fromEmail: props.sesFromEmail,
+            fromName: "Smart Labels",
+            sesRegion: "us-east-1",
+            sesVerifiedDomain: props.appDomain,
+          })
+        : undefined;
+
     const userPool = new cognito.UserPool(this, "UserPool", {
       userPoolName: "smartlabels-users",
       selfSignUpEnabled: true,
       signInAliases: { email: true },
       autoVerify: { email: true },
+      email: userPoolEmail,
       passwordPolicy: {
         minLength: 8,
         requireLowercase: true,
@@ -194,6 +260,11 @@ export class SmartLabelsStack extends cdk.Stack {
 
     const distribution = new cloudfront.Distribution(this, "WebDistribution", {
       defaultRootObject: "index.html",
+      domainNames:
+        hasCustomDomain && props?.appDomain
+          ? [props.appDomain, `www.${props.appDomain}`]
+          : undefined,
+      certificate: appCertificate,
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(webBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -216,14 +287,43 @@ export class SmartLabelsStack extends cdk.Stack {
       ],
     });
 
+    if (hostedZone && props?.appDomain) {
+      const cfTarget = route53.RecordTarget.fromAlias(
+        new targets.CloudFrontTarget(distribution),
+      );
+      new route53.ARecord(this, "ApexAliasRecord", {
+        zone: hostedZone,
+        recordName: props.appDomain,
+        target: cfTarget,
+      });
+      new route53.AaaaRecord(this, "ApexAaaaAliasRecord", {
+        zone: hostedZone,
+        recordName: props.appDomain,
+        target: cfTarget,
+      });
+      new route53.ARecord(this, "WwwAliasRecord", {
+        zone: hostedZone,
+        recordName: `www.${props.appDomain}`,
+        target: cfTarget,
+      });
+      new route53.AaaaRecord(this, "WwwAaaaAliasRecord", {
+        zone: hostedZone,
+        recordName: `www.${props.appDomain}`,
+        target: cfTarget,
+      });
+    }
+
     const appBaseUrl = props?.appDomain
       ? `https://${props.appDomain}`
       : `https://${distribution.distributionDomainName}`;
+    const extraAllowedOrigins =
+      hasCustomDomain && props?.appDomain ? [`https://www.${props.appDomain}`] : [];
+    const allowedOrigins = [appBaseUrl, ...extraAllowedOrigins];
 
-    // Lock MediaBucket CORS strictly to the web app origin
+    // Lock MediaBucket CORS strictly to the web app origin(s)
     mediaBucket.addCorsRule({
       allowedMethods: [s3.HttpMethods.GET, s3.HttpMethods.PUT, s3.HttpMethods.HEAD],
-      allowedOrigins: [appBaseUrl],
+      allowedOrigins,
       allowedHeaders: ["Content-Type", "Content-Length", "x-amz-*"],
       maxAge: 3600,
     });
@@ -249,10 +349,13 @@ export class SmartLabelsStack extends cdk.Stack {
         DB_SECRET_ARN: dbCluster.secret?.secretArn ?? "",
         DB_NAME: "smartlabels",
         APP_BASE_URL: appBaseUrl,
+        APP_EXTRA_ORIGINS: extraAllowedOrigins.join(","),
         BEDROCK_VISION_MODEL_ID: visionModelProfile,
         BEDROCK_EMBED_MODEL_ID: embedModelId,
         COGNITO_USER_POOL_ID: userPool.userPoolId,
         ADMIN_EMAILS: process.env.ADMIN_EMAILS ?? "",
+        MONTHLY_VISION_SCAN_LIMIT: process.env.MONTHLY_VISION_SCAN_LIMIT ?? "25",
+        MONTHLY_ASK_LIMIT: process.env.MONTHLY_ASK_LIMIT ?? "50",
       },
     });
 
@@ -331,7 +434,7 @@ export class SmartLabelsStack extends cdk.Stack {
           apigwv2.CorsHttpMethod.DELETE,
           apigwv2.CorsHttpMethod.OPTIONS,
         ],
-        allowOrigins: [appBaseUrl],
+        allowOrigins: allowedOrigins,
         maxAge: cdk.Duration.minutes(10),
       },
       defaultAuthorizer: jwtAuthorizer,
@@ -364,6 +467,100 @@ export class SmartLabelsStack extends cdk.Stack {
       integration: apiIntegration,
       authorizer: new apigwv2.HttpNoneAuthorizer(),
     });
+
+    // Operational CloudWatch Alarms for API Lambda & HTTP API
+    const alertsTopic = props?.alarmAlertEmail
+      ? new sns.Topic(this, "AlertsTopic", {
+          displayName: "Smart Labels Operational Alerts",
+        })
+      : undefined;
+    if (alertsTopic && props?.alarmAlertEmail) {
+      alertsTopic.addSubscription(
+        new snsSubscriptions.EmailSubscription(props.alarmAlertEmail),
+      );
+    }
+
+    const apiErrorsAlarm = new cloudwatch.Alarm(this, "ApiLambdaErrorsAlarm", {
+      alarmDescription: "Smart Labels API Lambda reported execution errors",
+      metric: apiFn.metricErrors({ period: cdk.Duration.minutes(5) }),
+      threshold: 3,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    const apiThrottlesAlarm = new cloudwatch.Alarm(this, "ApiLambdaThrottlesAlarm", {
+      alarmDescription: "Smart Labels API Lambda is being throttled",
+      metric: apiFn.metricThrottles({ period: cdk.Duration.minutes(5) }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    const api5xxAlarm = new cloudwatch.Alarm(this, "ApiGateway5xxAlarm", {
+      alarmDescription: "Smart Labels HTTP API returned 5xx responses",
+      metric: httpApi.metricServerError({ period: cdk.Duration.minutes(5) }),
+      threshold: 5,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+
+    if (alertsTopic) {
+      const action = new cloudwatchActions.SnsAction(alertsTopic);
+      apiErrorsAlarm.addAlarmAction(action);
+      apiThrottlesAlarm.addAlarmAction(action);
+      api5xxAlarm.addAlarmAction(action);
+    }
+
+    if (props?.budgetAlertEmail) {
+      const monthlyLimit = props.monthlyBudgetUsd ?? 50;
+      new budgets.CfnBudget(this, "MonthlyCostBudget", {
+        budget: {
+          budgetName: "smartlabels-monthly-budget",
+          budgetLimit: {
+            amount: monthlyLimit,
+            unit: "USD",
+          },
+          timeUnit: "MONTHLY",
+          budgetType: "COST",
+        },
+        notificationsWithSubscribers: [
+          {
+            notification: {
+              notificationType: "ACTUAL",
+              comparisonOperator: "GREATER_THAN",
+              threshold: 50,
+              thresholdType: "PERCENTAGE",
+            },
+            subscribers: [
+              { subscriptionType: "EMAIL", address: props.budgetAlertEmail },
+            ],
+          },
+          {
+            notification: {
+              notificationType: "ACTUAL",
+              comparisonOperator: "GREATER_THAN",
+              threshold: 80,
+              thresholdType: "PERCENTAGE",
+            },
+            subscribers: [
+              { subscriptionType: "EMAIL", address: props.budgetAlertEmail },
+            ],
+          },
+          {
+            notification: {
+              notificationType: "FORECASTED",
+              comparisonOperator: "GREATER_THAN",
+              threshold: 100,
+              thresholdType: "PERCENTAGE",
+            },
+            subscribers: [
+              { subscriptionType: "EMAIL", address: props.budgetAlertEmail },
+            ],
+          },
+        ],
+      });
+    }
 
     new cdk.CfnOutput(this, "ApiUrl", {
       value: httpApi.apiEndpoint,

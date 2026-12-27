@@ -250,9 +250,7 @@ export function ContainerDetailPage() {
     setError(null);
     try {
       const contentType =
-        file.type === "image/png" || file.type === "image/webp" || file.type === "image/svg+xml"
-          ? file.type
-          : "image/jpeg";
+        file.type === "image/png" || file.type === "image/webp" ? file.type : "image/jpeg";
       const upload = await api.requestPhotoUploadUrl(container.id, contentType);
       await api.uploadFileToPresignedUrl(upload.fullUploadUrl, file, contentType);
       await api.uploadFileToPresignedUrl(upload.thumbUploadUrl, file, contentType);

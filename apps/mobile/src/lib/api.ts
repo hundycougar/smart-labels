@@ -17,6 +17,7 @@ import type {
   SearchResponse,
   UpdateContainerRequest,
   UploadPhotoUrlResponse,
+  UsageQuotaResponse,
   Workspace,
   WorkspaceInvite,
   WorkspaceMember,
@@ -258,5 +259,9 @@ export const mobileApi = {
 
   deleteAccount(): Promise<{ deleted: boolean }> {
     return request("/account", { method: "DELETE" });
+  },
+
+  getUsageQuota(): Promise<UsageQuotaResponse> {
+    return request("/usage/quota");
   },
 };

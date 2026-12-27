@@ -33,6 +33,20 @@ async function main() {
     await repo.seedDemoData("dev-user");
   }
 
+  const extraAllowedOrigins = (process.env.APP_EXTRA_ORIGINS ?? "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const parseLimit = (raw: string | undefined, fallback: number): number => {
+    if (!raw || raw.trim() === "") return fallback;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  };
+  const quotas = {
+    monthlyVisionScans: parseLimit(process.env.MONTHLY_VISION_SCAN_LIMIT, 25),
+    monthlyAskQueries: parseLimit(process.env.MONTHLY_ASK_LIMIT, 50),
+  };
+
   const app = createApp({
     repo,
     storage,
@@ -40,6 +54,8 @@ async function main() {
     adminMetrics,
     adminEmails: ["dev-user@local.dev"],
     appBaseUrl,
+    extraAllowedOrigins,
+    quotas,
     localMode: true,
   });
 

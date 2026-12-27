@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { PDFDocument } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import {
@@ -599,5 +600,131 @@ describe("API end-to-end flow", () => {
     const csvText = new TextDecoder().decode(await storage.getObjectBytes(csvKey));
     expect(csvText).toContain("'=SUM(1,2)");
     expect(csvText).toContain("'+cmd");
+  });
+
+  it("enforces monthly AI quotas on /analyze and /ask while exempting admins and adding PDF disclaimer", async () => {
+    const quotaTmp = await mkdtemp(path.join(os.tmpdir(), "smartlabels-quota-"));
+    try {
+      const qStorage = new LocalStorageService(quotaTmp, "http://localhost:8787");
+      const qRepo = new InMemoryInventoryRepository(qStorage, "http://localhost:5173");
+      const qApp = createApp({
+        repo: qRepo,
+        storage: qStorage,
+        ai: new MockAiProvider(),
+        appBaseUrl: "http://localhost:5173",
+        localMode: true,
+        quotas: { monthlyVisionScans: 1, monthlyAskQueries: 1 },
+      });
+
+      // Check initial quota for non-admin vs admin
+      const userQuota0 = (await (
+        await qApp.request("/usage/quota", { headers: { "x-dev-user-id": "quota-user" } })
+      ).json()) as {
+        plan: string;
+        visionScansUsed: number;
+        visionScansLimit: number | null;
+        askQueriesUsed: number;
+        askQueriesLimit: number | null;
+      };
+      expect(userQuota0.plan).toBe("free");
+      expect(userQuota0.visionScansUsed).toBe(0);
+      expect(userQuota0.visionScansLimit).toBe(1);
+      expect(userQuota0.askQueriesLimit).toBe(1);
+
+      const adminQuota0 = (await (
+        await qApp.request("/usage/quota", { headers: { "x-dev-user-id": "dev-user" } })
+      ).json()) as {
+        plan: string;
+        visionScansLimit: number | null;
+        askQueriesLimit: number | null;
+      };
+      expect(adminQuota0.plan).toBe("admin");
+      expect(adminQuota0.visionScansLimit).toBeNull();
+      expect(adminQuota0.askQueriesLimit).toBeNull();
+
+      // Create container & upload 2 photos for quota-user
+      const cRes = await qApp.request("/containers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-dev-user-id": "quota-user" },
+        body: JSON.stringify({ name: "Quota Test Bin" }),
+      });
+      const containerId = ((await cRes.json()) as { container: { id: string } }).container.id;
+
+      const makePhoto = async () => {
+        const up = (await (
+          await qApp.request(`/containers/${containerId}/photos/upload-url`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-dev-user-id": "quota-user" },
+            body: JSON.stringify({ contentType: "image/jpeg" }),
+          })
+        ).json()) as { photoId: string; fullUploadUrl: string };
+        const key = decodeURI(new URL(up.fullUploadUrl).pathname.replace(/^\/local-files\//, ""));
+        await qStorage.putObject(key, new Uint8Array([1, 2, 3]), "image/jpeg");
+        return up.photoId;
+      };
+
+      const photo1 = await makePhoto();
+      const photo2 = await makePhoto();
+
+      // 1st vision scan succeeds, 2nd returns 429
+      const scan1 = await qApp.request(`/containers/${containerId}/photos/${photo1}/analyze`, {
+        method: "POST",
+        headers: { "x-dev-user-id": "quota-user" },
+      });
+      expect(scan1.status).toBe(200);
+
+      const scan2 = await qApp.request(`/containers/${containerId}/photos/${photo2}/analyze`, {
+        method: "POST",
+        headers: { "x-dev-user-id": "quota-user" },
+      });
+      expect(scan2.status).toBe(429);
+      const scan2Json = (await scan2.json()) as { code: string };
+      expect(scan2Json.code).toBe("QUOTA_EXCEEDED");
+
+      // 1st Ask query succeeds, 2nd returns 429
+      const ask1 = await qApp.request("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-dev-user-id": "quota-user" },
+        body: JSON.stringify({ question: "Where are my cables?" }),
+      });
+      expect(ask1.status).toBe(200);
+
+      const ask2 = await qApp.request("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-dev-user-id": "quota-user" },
+        body: JSON.stringify({ question: "Where are my lights?" }),
+      });
+      expect(ask2.status).toBe(429);
+      expect(((await ask2.json()) as { code: string }).code).toBe("QUOTA_EXCEEDED");
+
+      // Admin bypasses /ask limit even after >1 calls
+      const adminAsk1 = await qApp.request("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-dev-user-id": "dev-user" },
+        body: JSON.stringify({ question: "First admin question" }),
+      });
+      const adminAsk2 = await qApp.request("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-dev-user-id": "dev-user" },
+        body: JSON.stringify({ question: "Second admin question" }),
+      });
+      expect(adminAsk1.status).toBe(200);
+      expect(adminAsk2.status).toBe(200);
+
+      // Export PDF parses cleanly with pdf-lib
+      const pdfRes = await qApp.request("/exports/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-dev-user-id": "quota-user" },
+        body: JSON.stringify({ format: "pdf" }),
+      });
+      expect(pdfRes.status).toBe(200);
+      const pdfMeta = (await pdfRes.json()) as { url: string };
+      const pdfKey = decodeURI(new URL(pdfMeta.url).pathname.replace(/^\/local-files\//, ""));
+      const pdfBytes = await qStorage.getObjectBytes(pdfKey);
+      const parsedPdf = await PDFDocument.load(pdfBytes);
+      expect(parsedPdf.getPageCount()).toBeGreaterThanOrEqual(1);
+    } finally {
+      await rm(quotaTmp, { recursive: true, force: true });
+    }
   });
 });

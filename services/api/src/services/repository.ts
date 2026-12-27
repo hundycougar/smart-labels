@@ -196,6 +196,12 @@ export interface InventoryRepository {
 
   recordUsageEvent(input: UsageEventInput): Promise<void>;
 
+  countUserUsageSince(
+    userId: string,
+    component: UsageComponent,
+    sinceIso: string,
+  ): Promise<number>;
+
   getAdminReportData(
     windowDays: number,
     cognitoUsers: CognitoUserSummary[],
@@ -1488,6 +1494,22 @@ export class PostgresInventoryRepository implements InventoryRepository {
     `);
   }
 
+  async countUserUsageSince(
+    userId: string,
+    component: UsageComponent,
+    sinceIso: string,
+  ): Promise<number> {
+    const res = await this.db.execute(sql`
+      SELECT COUNT(*)::integer AS cnt
+      FROM usage_events
+      WHERE user_id = ${userId}
+        AND component = ${component}
+        AND status = 'ok'
+        AND created_at >= ${sinceIso}::timestamptz
+    `);
+    return Number((res.rows[0] as { cnt?: number } | undefined)?.cnt ?? 0);
+  }
+
   async getAdminReportData(
     windowDays: number,
     cognitoUsers: CognitoUserSummary[],
@@ -2660,6 +2682,26 @@ export class InMemoryInventoryRepository implements InventoryRepository {
           : null,
       createdAt: new Date().toISOString(),
     });
+  }
+
+  async countUserUsageSince(
+    userId: string,
+    component: UsageComponent,
+    sinceIso: string,
+  ): Promise<number> {
+    const sinceMs = Date.parse(sinceIso);
+    let count = 0;
+    for (const ev of this.usageEvents) {
+      if (
+        ev.userId === userId &&
+        ev.component === component &&
+        ev.status === "ok" &&
+        Date.parse(ev.createdAt) >= sinceMs
+      ) {
+        count += 1;
+      }
+    }
+    return count;
   }
 
   async getAdminReportData(

@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Copy, Plus, Trash2, UserPlus, Users, X } from "lucide-react";
-import type { Workspace, WorkspaceInvite, WorkspaceMember } from "@smartlabels/shared";
+import type {
+  UsageQuotaResponse,
+  Workspace,
+  WorkspaceInvite,
+  WorkspaceMember,
+} from "@smartlabels/shared";
 import { api, setActiveWorkspaceId } from "../lib/api";
 import { deleteCognitoUser, getAccessToken, isCognitoConfigured, signOut } from "../lib/auth";
 
@@ -27,6 +32,14 @@ export function HouseholdModal({
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteText, setDeleteText] = useState("");
+  const [quota, setQuota] = useState<UsageQuotaResponse | null>(null);
+
+  useEffect(() => {
+    api
+      .getUsageQuota()
+      .then((res) => setQuota(res))
+      .catch(() => setQuota(null));
+  }, []);
 
   useEffect(() => {
     if (!activeWorkspace) return;
@@ -312,6 +325,40 @@ export function HouseholdModal({
         </form>
 
         <div style={{ borderTop: "1px solid var(--border)", paddingTop: 14, marginTop: 16 }}>
+          {quota && (
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: 8,
+                background: "var(--bg-paper)",
+                border: "1px solid var(--border)",
+                fontSize: 12,
+                color: "var(--ink-muted)",
+                marginBottom: 12,
+                display: "flex",
+                justifyContent: "space-between",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <span>
+                AI Scans:{" "}
+                <strong style={{ color: "var(--ink)" }}>
+                  {quota.visionScansLimit === null
+                    ? `${quota.visionScansUsed} (Unlimited)`
+                    : `${quota.visionScansUsed} / ${quota.visionScansLimit}`}
+                </strong>
+              </span>
+              <span>
+                Ask AI:{" "}
+                <strong style={{ color: "var(--ink)" }}>
+                  {quota.askQueriesLimit === null
+                    ? `${quota.askQueriesUsed} (Unlimited)`
+                    : `${quota.askQueriesUsed} / ${quota.askQueriesLimit}`}
+                </strong>
+              </span>
+            </div>
+          )}
           <div className="label-field" style={{ color: "#842514" }}>
             Account &amp; Privacy
           </div>

@@ -167,7 +167,7 @@ export async function generateInventoryPdf(
   const pageH = 792; // US Letter height (pt)
   const marginX = 42;
   const contentW = pageW - marginX * 2;
-  const bottomLimit = 50;
+  const bottomLimit = 66;
 
   const ink = rgb(0.1, 0.09, 0.08);
   const muted = rgb(0.42, 0.4, 0.36);
@@ -445,14 +445,24 @@ export async function generateInventoryPdf(
     }
   }
 
-  // Page numbers
+  // Page numbers & disclaimer footer
   const pageCount = pages.length;
+  const disclaimer =
+    "DISCLAIMER: Item lists, quantities, and valuations are user-provided or AI-assisted estimates for organization only, not certified appraisals.";
+  const disclaimerWidth = fontRegular.widthOfTextAtSize(disclaimer, 6.75);
   pages.forEach((p, idx) => {
+    p.drawText(disclaimer, {
+      x: (pageW - disclaimerWidth) / 2,
+      y: 36,
+      size: 6.75,
+      font: fontRegular,
+      color: muted,
+    });
     const footer = `Smart Labels Home Inventory Report   |   Page ${idx + 1} of ${pageCount}`;
     const fw = fontRegular.widthOfTextAtSize(footer, 8);
     p.drawText(footer, {
       x: (pageW - fw) / 2,
-      y: 26,
+      y: 22,
       size: 8,
       font: fontRegular,
       color: muted,

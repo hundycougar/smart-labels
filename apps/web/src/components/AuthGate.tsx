@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { QrCode } from "lucide-react";
 import {
   confirmForgotPassword,
@@ -246,6 +247,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </button>
           )}
         </div>
+      </div>
+      <div
+        style={{
+          marginTop: 14,
+          display: "flex",
+          justifyContent: "center",
+          gap: 16,
+          flexWrap: "wrap",
+          fontSize: 12,
+          color: "var(--ink-muted)",
+        }}
+      >
+        <Link to="/privacy">Privacy Policy</Link>
+        <Link to="/terms">Terms of Service</Link>
+        <Link to="/delete-account">Delete Account</Link>
       </div>
     </div>
   );

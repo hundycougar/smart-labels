@@ -17,6 +17,7 @@ import {
   normalizeShortCode,
   type LabelLookupResponse,
   type UsageComponent,
+  type UsageQuotaResponse,
   type WorkspaceRole,
 } from "@smartlabels/shared";
 import type { AdminMetricsProvider } from "./services/adminMetrics.js";
@@ -38,9 +39,26 @@ export interface AppDependencies {
   storage: StorageService;
   ai: AiProvider;
   appBaseUrl: string;
+  extraAllowedOrigins?: string[];
+  quotas?: {
+    monthlyVisionScans?: number;
+    monthlyAskQueries?: number;
+  };
   localMode?: boolean;
   adminMetrics?: AdminMetricsProvider;
   adminEmails?: string[];
+}
+
+function getMonthlyQuotaWindow(now: Date = new Date()): {
+  periodStart: string;
+  periodEnd: string;
+} {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0));
+  return {
+    periodStart: start.toISOString(),
+    periodEnd: end.toISOString(),
+  };
 }
 
 function isAdminEmail(
@@ -123,12 +141,46 @@ export function createApp(deps: AppDependencies) {
   app.use(
     "*",
     cors({
-      origin: deps.localMode ? "*" : [deps.appBaseUrl],
+      origin: deps.localMode ? "*" : [deps.appBaseUrl, ...(deps.extraAllowedOrigins ?? [])],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: ["Content-Type", "Authorization", "x-dev-user-id", "X-Workspace-Id"],
       maxAge: 600,
     }),
   );
+
+  const defaultVisionLimit = deps.quotas?.monthlyVisionScans ?? 25;
+  const defaultAskLimit = deps.quotas?.monthlyAskQueries ?? 50;
+
+  const buildUserQuota = async (c: {
+    get: {
+      (k: "userId"): string;
+      (k: "userEmail"): string | null;
+      (k: "emailVerified"): boolean;
+    };
+  }): Promise<UsageQuotaResponse> => {
+    const userId = c.get("userId");
+    const admin = isAdminEmail(
+      c.get("userEmail"),
+      c.get("emailVerified"),
+      deps.localMode,
+      deps.adminEmails,
+    );
+    const { periodStart, periodEnd } = getMonthlyQuotaWindow();
+    const [visionScansUsed, askQueriesUsed] = await Promise.all([
+      deps.repo.countUserUsageSince(userId, "bedrock_vision", periodStart),
+      deps.repo.countUserUsageSince(userId, "bedrock_ask", periodStart),
+    ]);
+    const normalizeLimit = (val: number): number | null => (val > 0 ? val : null);
+    return {
+      plan: admin ? "admin" : "free",
+      periodStart,
+      periodEnd,
+      visionScansUsed,
+      visionScansLimit: admin ? null : normalizeLimit(defaultVisionLimit),
+      askQueriesUsed,
+      askQueriesLimit: admin ? null : normalizeLimit(defaultAskLimit),
+    };
+  };
 
   app.get("/health", (c) => {
     return c.json({
@@ -209,6 +261,11 @@ export function createApp(deps: AppDependencies) {
     }
 
     return next();
+  });
+
+  app.get("/usage/quota", async (c) => {
+    const quota = await buildUserQuota(c);
+    return c.json(quota);
   });
 
   // ---- Workspaces & Household Sharing ----
@@ -534,6 +591,18 @@ export function createApp(deps: AppDependencies) {
     const photo = await deps.repo.getPhotoRecord(workspaceId, containerId, photoId);
     if (!photo) return c.json({ error: "Photo not found" }, 404);
 
+    const quota = await buildUserQuota(c);
+    if (quota.visionScansLimit !== null && quota.visionScansUsed >= quota.visionScansLimit) {
+      return c.json(
+        {
+          error: `Monthly AI photo scan limit reached (${quota.visionScansUsed}/${quota.visionScansLimit}). Limit resets on the 1st of next month.`,
+          code: "QUOTA_EXCEEDED",
+          quota,
+        },
+        429,
+      );
+    }
+
     const t0 = Date.now();
     try {
       if (photo.s3Key.toLowerCase().endsWith(".svg")) {
@@ -687,6 +756,18 @@ export function createApp(deps: AppDependencies) {
     const parsed = AskHouseRequestSchema.safeParse(body);
     if (!parsed.success) {
       return c.json({ error: "Invalid request", details: parsed.error.flatten() }, 400);
+    }
+
+    const quota = await buildUserQuota(c);
+    if (quota.askQueriesLimit !== null && quota.askQueriesUsed >= quota.askQueriesLimit) {
+      return c.json(
+        {
+          error: `Monthly Ask AI query limit reached (${quota.askQueriesUsed}/${quota.askQueriesLimit}). Limit resets on the 1st of next month.`,
+          code: "QUOTA_EXCEEDED",
+          quota,
+        },
+        429,
+      );
     }
 
     const question = parsed.data.question;

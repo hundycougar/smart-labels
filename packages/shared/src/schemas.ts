@@ -478,3 +478,14 @@ export const AdminReportResponseSchema = z.object({
   users: z.array(AdminUserRowSchema),
 });
 export type AdminReportResponse = z.infer<typeof AdminReportResponseSchema>;
+
+export const UsageQuotaResponseSchema = z.object({
+  plan: z.enum(["free", "admin"]),
+  periodStart: z.string(),
+  periodEnd: z.string(),
+  visionScansUsed: z.number().int().min(0),
+  visionScansLimit: z.number().int().min(0).nullable(),
+  askQueriesUsed: z.number().int().min(0),
+  askQueriesLimit: z.number().int().min(0).nullable(),
+});
+export type UsageQuotaResponse = z.infer<typeof UsageQuotaResponseSchema>;

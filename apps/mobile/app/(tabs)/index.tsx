@@ -24,6 +24,7 @@ import type {
   Container,
   Location,
   SearchHit,
+  UsageQuotaResponse,
   WorkspaceInvite,
   WorkspaceMember,
 } from "@smartlabels/shared";
@@ -92,6 +93,8 @@ export default function HomeScreen() {
   const [newWsName, setNewWsName] = useState("");
   const [householdBusy, setHouseholdBusy] = useState(false);
   const [householdMsg, setHouseholdMsg] = useState<string | null>(null);
+  const [usageQuota, setUsageQuota] = useState<UsageQuotaResponse | null>(null);
+  const [quickStarting, setQuickStarting] = useState(false);
 
   const loadData = useCallback(async () => {
     const wsKey = activeWorkspaceId;
@@ -186,6 +189,10 @@ export default function HomeScreen() {
     setHouseholdVisible(true);
     setHouseholdMsg(null);
     setActiveInvite(null);
+    mobileApi
+      .getUsageQuota()
+      .then((res) => setUsageQuota(res))
+      .catch(() => setUsageQuota(null));
     if (activeWorkspace) {
       mobileApi
         .listWorkspaceMembers(activeWorkspace.id)
@@ -394,6 +401,19 @@ export default function HomeScreen() {
       setNewLocationName("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create location.");
+    }
+  };
+
+  const handleQuickStartSnap = async () => {
+    setQuickStarting(true);
+    setError(null);
+    try {
+      const res = await mobileApi.createContainer({ name: "Quick Scan Bin" });
+      router.push(`/container/${res.container.id}?autoCapture=1`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to start quick scan.");
+    } finally {
+      setQuickStarting(false);
     }
   };
 
@@ -636,12 +656,30 @@ export default function HomeScreen() {
             />
           }
           ListEmptyComponent={
-            <View style={styles.emptyState}>
-              <Ionicons name="cube-outline" size={38} color={colors.inkMuted} />
-              <Text style={styles.emptyTitle}>No containers yet</Text>
-              <Text style={styles.emptyText}>
-                Scan a printed QR label or tap New Bin to start cataloging with AI.
+            <View style={styles.onboardingCard}>
+              <View style={styles.onboardingIconWrap}>
+                <Ionicons name="camera-outline" size={28} color={colors.accent} />
+              </View>
+              <Text style={styles.onboardingTitle}>Catalog your first bin in 15 seconds</Text>
+              <Text style={styles.onboardingBody}>
+                No printed QR stickers needed yet. Snap a photo of any bin, shelf, or drawer and
+                let Amazon Nova list the contents - attach a QR sticker later anytime.
               </Text>
+              <Pressable
+                style={[styles.primaryBtn, { width: "100%" }]}
+                onPress={() => void handleQuickStartSnap()}
+                disabled={quickStarting}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {quickStarting ? "Starting Camera..." : "Snap First Bin Now"}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.outlineBtn, { width: "100%" }]}
+                onPress={() => router.push("/(tabs)/scan")}
+              >
+                <Text style={styles.outlineBtnText}>Scan a QR Sticker</Text>
+              </Pressable>
             </View>
           }
           renderItem={({ item }) => (
@@ -939,6 +977,28 @@ export default function HomeScreen() {
               </View>
 
               <View style={[styles.field, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }]}>
+                <Text style={styles.label}>MONTHLY AI USAGE</Text>
+                {usageQuota ? (
+                  <View style={styles.quotaBox}>
+                    <Text style={styles.quotaText}>
+                      AI Photo Scans:{" "}
+                      {usageQuota.visionScansLimit === null
+                        ? `${usageQuota.visionScansUsed} (Unlimited - Admin)`
+                        : `${usageQuota.visionScansUsed} / ${usageQuota.visionScansLimit} this month`}
+                    </Text>
+                    <Text style={styles.quotaText}>
+                      Ask AI Queries:{" "}
+                      {usageQuota.askQueriesLimit === null
+                        ? `${usageQuota.askQueriesUsed} (Unlimited - Admin)`
+                        : `${usageQuota.askQueriesUsed} / ${usageQuota.askQueriesLimit} this month`}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.cardMeta}>Quota resets on the 1st of each month (UTC).</Text>
+                )}
+              </View>
+
+              <View style={[styles.field, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }]}>
                 <Text style={[styles.label, { color: "#842514" }]}>ACCOUNT &amp; PRIVACY</Text>
                 <Pressable
                   style={styles.deleteAccountBtn}
@@ -1167,6 +1227,51 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyTitle: { fontSize: 17, fontWeight: "800", color: colors.ink },
+  onboardingCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 22,
+    marginTop: 12,
+    alignItems: "center",
+    gap: 10,
+  },
+  onboardingIconWrap: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: colors.accentSoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
+  },
+  onboardingTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: colors.ink,
+    textAlign: "center",
+  },
+  onboardingBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.inkMuted,
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  quotaBox: {
+    backgroundColor: colors.bgPaper,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 10,
+    gap: 4,
+  },
+  quotaText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.ink,
+  },
   containerCard: {
     backgroundColor: colors.surface,
     borderRadius: 14,

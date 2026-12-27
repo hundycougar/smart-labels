@@ -16,6 +16,7 @@ import type {
   Location,
   SearchResponse,
   UploadPhotoUrlResponse,
+  UsageQuotaResponse,
   Workspace,
   WorkspaceInvite,
   WorkspaceMember,
@@ -161,7 +162,7 @@ export const api = {
 
   requestPhotoUploadUrl(
     containerId: string,
-    contentType: "image/jpeg" | "image/png" | "image/webp" | "image/svg+xml",
+    contentType: "image/jpeg" | "image/png" | "image/webp",
   ): Promise<UploadPhotoUrlResponse> {
     return request(`/containers/${encodeURIComponent(containerId)}/photos/upload-url`, {
       method: "POST",
@@ -235,6 +236,10 @@ export const api = {
 
   deleteAccount(): Promise<{ deleted: boolean }> {
     return request("/account", { method: "DELETE" });
+  },
+
+  getUsageQuota(): Promise<UsageQuotaResponse> {
+    return request("/usage/quota");
   },
 
   getAdminStatus(): Promise<{ isAdmin: boolean; email: string | null }> {

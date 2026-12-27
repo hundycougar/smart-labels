@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions, type CameraMountError } from "expo-camera";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -25,8 +27,11 @@ interface BatchTarget {
   isClaimed: boolean;
 }
 
+const PENDING_BATCH_STORAGE_KEY = "smartlabels_pending_batch_target";
+
 export default function ScanScreen() {
   const router = useRouter();
+  const pendingResultCheckedRef = useRef(false);
   const [permission, requestPermission] = useCameraPermissions();
   const [manualCode, setManualCode] = useState("");
   const [locked, setLocked] = useState(false);
@@ -150,41 +155,18 @@ export default function ScanScreen() {
     }
   };
 
-  const handleBatchSnapAndSave = async () => {
-    if (!batchTarget) return;
-    const target = batchTarget;
-    const chosenName = batchNameInput.trim() || `Bin ${target.shortCode}`;
-    const usedDefaultName = !target.isClaimed && chosenName === `Bin ${target.shortCode}`;
-
-    setBatchTarget(null);
-    // Unmount CameraView and give Android Camera2 150ms to release hardware
+  const completeBatchCapture = async (
+    target: BatchTarget,
+    chosenName: string,
+    usedDefaultName: boolean,
+    asset: ImagePicker.ImagePickerAsset,
+  ) => {
     setBatchCapturing(true);
     setBatchBusy(true);
     setCameraReady(false);
-    setStatusText(`Opening camera for ${chosenName}...`);
+    setStatusText(`Creating/saving ${chosenName}...`);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 180));
-
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) {
-        rearmScanner("Camera permission denied. Scan next sticker.");
-        return;
-      }
-
-      const picked = await ImagePicker.launchCameraAsync({
-        mediaTypes: ["images"],
-        quality: 0.85,
-      });
-
-      if (picked.canceled || !picked.assets[0]) {
-        rearmScanner("Cancelled photo. Ready to scan next sticker.");
-        return;
-      }
-
-      const asset = picked.assets[0];
-      setStatusText(`Creating/saving ${chosenName}...`);
-
       let containerId = target.containerId;
       let finalName = chosenName;
       if (!containerId) {
@@ -243,6 +225,86 @@ export default function ScanScreen() {
         `Packed ${finalName} (${analysis.newItems.length} items). Scan next sticker.`,
       );
     } catch (err) {
+      const msg = err instanceof Error ? err.message : "Batch pack failed.";
+      rearmScanner(`Error: ${msg}`);
+    }
+  };
+
+  useEffect(() => {
+    if (pendingResultCheckedRef.current || Platform.OS !== "android") return;
+    pendingResultCheckedRef.current = true;
+    void (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(PENDING_BATCH_STORAGE_KEY);
+        if (!raw) return;
+        const pending = await ImagePicker.getPendingResultAsync();
+        await AsyncStorage.removeItem(PENDING_BATCH_STORAGE_KEY);
+        const item = Array.isArray(pending) ? pending[0] : pending;
+        if (!item || !("canceled" in item) || item.canceled || !item.assets?.[0]) {
+          return;
+        }
+        const saved = JSON.parse(raw) as {
+          target: BatchTarget;
+          chosenName: string;
+          usedDefaultName: boolean;
+        };
+        if (saved?.target && saved.chosenName) {
+          setBatchMode(true);
+          await completeBatchCapture(
+            saved.target,
+            saved.chosenName,
+            Boolean(saved.usedDefaultName),
+            item.assets[0],
+          );
+        }
+      } catch {
+        await AsyncStorage.removeItem(PENDING_BATCH_STORAGE_KEY).catch(() => undefined);
+      }
+    })();
+  }, []);
+
+  const handleBatchSnapAndSave = async () => {
+    if (!batchTarget) return;
+    const target = batchTarget;
+    const chosenName = batchNameInput.trim() || `Bin ${target.shortCode}`;
+    const usedDefaultName = !target.isClaimed && chosenName === `Bin ${target.shortCode}`;
+
+    setBatchTarget(null);
+    // Unmount CameraView and give Android Camera2 180ms to release hardware
+    setBatchCapturing(true);
+    setBatchBusy(true);
+    setCameraReady(false);
+    setStatusText(`Opening camera for ${chosenName}...`);
+
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 180));
+
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        rearmScanner("Camera permission denied. Scan next sticker.");
+        return;
+      }
+
+      await AsyncStorage.setItem(
+        PENDING_BATCH_STORAGE_KEY,
+        JSON.stringify({ target, chosenName, usedDefaultName }),
+      );
+
+      const picked = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        quality: 0.85,
+      });
+
+      await AsyncStorage.removeItem(PENDING_BATCH_STORAGE_KEY);
+
+      if (picked.canceled || !picked.assets[0]) {
+        rearmScanner("Cancelled photo. Ready to scan next sticker.");
+        return;
+      }
+
+      await completeBatchCapture(target, chosenName, usedDefaultName, picked.assets[0]);
+    } catch (err) {
+      await AsyncStorage.removeItem(PENDING_BATCH_STORAGE_KEY).catch(() => undefined);
       const msg = err instanceof Error ? err.message : "Batch pack failed.";
       rearmScanner(`Error: ${msg}`);
     }

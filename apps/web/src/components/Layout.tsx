@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { BarChart3, Box, LogOut, Printer, QrCode, Users } from "lucide-react";
 import type { Workspace } from "@smartlabels/shared";
 import { api, getActiveWorkspaceId, setActiveWorkspaceId } from "../lib/api";
@@ -115,6 +115,33 @@ export function Layout() {
       <main className="main-container">
         <Outlet />
       </main>
+      <footer
+        style={{
+          borderTop: "1px solid var(--border)",
+          padding: "16px 20px",
+          fontSize: 12,
+          color: "var(--ink-muted)",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 1280,
+            margin: "0 auto",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <span>Smart Labels Home Inventory</span>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/terms">Terms of Service</Link>
+            <Link to="/delete-account">Delete Account</Link>
+          </div>
+        </div>
+      </footer>
       {showHousehold && (
         <HouseholdModal
           activeWorkspace={activeWorkspace}
