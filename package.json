@@ -1,0 +1,15 @@
+{
+  "name": "smartlabels-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.15.0",
+  "scripts": {
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm --filter @smartlabels/shared build && pnpm --filter @smartlabels/api build && pnpm --filter @smartlabels/web build",
+    "dev:api": "pnpm --filter @smartlabels/api dev",
+    "dev:web": "pnpm --filter @smartlabels/web dev",
+    "dev:mobile": "pnpm --filter @smartlabels/mobile start",
+    "synth": "pnpm --filter @smartlabels/infra synth"
+  }
+}

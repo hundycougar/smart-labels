@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "Smart Labels",
+    "slug": "smart-labels",
+    "scheme": "smartlabels",
+    "version": "1.2.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f5f2eb"
+    },
+    "android": {
+      "package": "com.smartlabels.app",
+      "versionCode": 4,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#191816"
+      },
+      "permissions": [
+        "CAMERA",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "labels.example.com",
+              "pathPrefix": "/l/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Smart Labels to scan QR stickers and photograph container contents."
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "",
+      "cognitoClientId": "",
+      "cognitoRegion": "us-east-1",
+      "router": {}
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

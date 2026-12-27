@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.expo/
+.expo-shared/
+cdk.out/
+cdk.context.json
+.env
+.env.*
+!.env.example
+*.log
+.local-storage/
+.DS_Store
+coverage/
+*.tsbuildinfo
+cdk-outputs.json
+eas.local.json
