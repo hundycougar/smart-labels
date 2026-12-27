@@ -53,7 +53,7 @@ export default function LabelDeepLinkScreen() {
       });
   }, [shortCode, router, activeWorkspaceId]);
 
-  const handleClaim = async () => {
+  const handleClaim = async (autoCapture: boolean) => {
     if (!shortCode || !name.trim()) return;
     setClaiming(true);
     setError(null);
@@ -62,7 +62,11 @@ export default function LabelDeepLinkScreen() {
         name: name.trim(),
         labelCode: shortCode,
       });
-      router.replace(`/container/${res.container.id}`);
+      router.replace(
+        autoCapture
+          ? `/container/${res.container.id}?autoCapture=1`
+          : `/container/${res.container.id}`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to claim label.");
     } finally {
@@ -92,20 +96,33 @@ export default function LabelDeepLinkScreen() {
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{lookup.label.shortCode}</Text>
         </View>
-        <Text style={styles.title}>Unclaimed Smart Label</Text>
+        <Text style={styles.title}>Link New QR Sticker</Text>
         <Text style={styles.sub}>
-          Name this container to link the sticker and start scanning its contents.
+          Step 1: Name this bin below. Step 2: Take a photo of what is inside so AI can catalog it
+          automatically.
         </Text>
         <TextInput
           style={styles.input}
           placeholder="e.g., Holiday Decorations"
+          placeholderTextColor={colors.inkMuted}
           value={name}
           onChangeText={setName}
         />
-        <Pressable style={styles.primaryBtn} onPress={() => void handleClaim()} disabled={claiming}>
+        <Pressable
+          style={styles.primaryBtn}
+          onPress={() => void handleClaim(true)}
+          disabled={claiming || !name.trim()}
+        >
           <Text style={styles.primaryBtnText}>
-            {claiming ? "Claiming..." : "Claim & Start Packing"}
+            {claiming ? "Linking..." : "Link & Take Photo Now"}
           </Text>
+        </Pressable>
+        <Pressable
+          style={styles.outlineBtn}
+          onPress={() => void handleClaim(false)}
+          disabled={claiming || !name.trim()}
+        >
+          <Text style={styles.outlineBtnText}>Link Without Photo</Text>
         </Pressable>
       </View>
     </View>
@@ -149,9 +166,18 @@ const styles = StyleSheet.create({
   primaryBtn: {
     backgroundColor: colors.accent,
     paddingVertical: 13,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: "center",
   },
   primaryBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
-  errorText: { color: "#842514", fontSize: 14, fontWeight: "600", textAlign: "center" },
+  outlineBtn: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    paddingVertical: 12,
+    borderRadius: 999,
+    alignItems: "center",
+  },
+  outlineBtnText: { color: colors.ink, fontSize: 14, fontWeight: "700" },
+  errorText: { color: colors.dangerText, fontSize: 14, fontWeight: "600", textAlign: "center" },
 });

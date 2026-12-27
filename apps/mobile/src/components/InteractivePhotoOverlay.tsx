@@ -81,7 +81,7 @@ export function InteractivePhotoOverlay({
                   width={it.bbox.x2 - it.bbox.x1}
                   height={it.bbox.y2 - it.bbox.y1}
                   rx={16}
-                  fill="rgba(195, 79, 43, 0.18)"
+                  fill="rgba(21, 128, 61, 0.18)"
                   stroke={colors.accent}
                   strokeWidth={6}
                 />
@@ -96,11 +96,11 @@ export function InteractivePhotoOverlay({
                     cx={cx}
                     cy={cy}
                     r={34}
-                    fill="rgba(39, 89, 102, 0.25)"
-                    stroke={colors.teal}
+                    fill="rgba(17, 24, 39, 0.16)"
+                    stroke={colors.ink}
                     strokeWidth={5}
                   />
-                  <Circle cx={cx} cy={cy} r={10} fill={colors.teal} />
+                  <Circle cx={cx} cy={cy} r={10} fill={colors.ink} />
                 </G>
               );
             })()}
@@ -114,7 +114,7 @@ export function InteractivePhotoOverlay({
                     cx={cx}
                     cy={cy}
                     r={isSelected ? 34 : 26}
-                    fill={isSelected ? colors.accent : "rgba(25, 24, 22, 0.88)"}
+                    fill={isSelected ? colors.accent : "rgba(17, 24, 39, 0.88)"}
                     stroke="#ffffff"
                     strokeWidth={5}
                   />
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     aspectRatio: 3 / 2,
     borderRadius: 12,
     overflow: "hidden",
-    backgroundColor: "#e5dfd3",
+    backgroundColor: colors.muted,
     borderWidth: 1,
     borderColor: colors.borderStrong,
   },

@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
@@ -48,6 +49,8 @@ function formatUsdCompact(cents: number): string {
     ? `$${dollars.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
     : `$${dollars.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+
+const GUIDE_DISMISSED_KEY = "tagmybins_guide_dismissed";
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -95,6 +98,20 @@ export default function HomeScreen() {
   const [householdMsg, setHouseholdMsg] = useState<string | null>(null);
   const [usageQuota, setUsageQuota] = useState<UsageQuotaResponse | null>(null);
   const [quickStarting, setQuickStarting] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(GUIDE_DISMISSED_KEY)
+      .then((val) => {
+        if (val !== "true") setShowGuide(true);
+      })
+      .catch(() => setShowGuide(true));
+  }, []);
+
+  const dismissGuide = () => {
+    setShowGuide(false);
+    void AsyncStorage.setItem(GUIDE_DISMISSED_KEY, "true").catch(() => undefined);
+  };
 
   const loadData = useCallback(async () => {
     const wsKey = activeWorkspaceId;
@@ -441,15 +458,25 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      {/* Workspace switcher + Offline / Sync banners */}
+      {/* Workspace switcher + Guide + Offline / Sync banners */}
       <View style={styles.wsBar}>
         <Pressable style={styles.wsPill} onPress={() => void openHouseholdModal()}>
           <Ionicons name="people-outline" size={14} color={colors.ink} />
           <Text style={styles.wsPillText} numberOfLines={1}>
-            {activeWorkspace?.name ?? "My Home"}
+            {activeWorkspace?.name ?? "My Home"} · Share
           </Text>
           <Ionicons name="chevron-down" size={14} color={colors.inkMuted} />
         </Pressable>
+        {!showGuide && (
+          <Pressable
+            style={styles.guideTogglePill}
+            onPress={() => setShowGuide(true)}
+            hitSlop={6}
+          >
+            <Ionicons name="help-circle-outline" size={14} color={colors.inkMuted} />
+            <Text style={styles.guideToggleText}>Guide</Text>
+          </Pressable>
+        )}
         {isOffline && (
           <View style={styles.offlineBadge}>
             <Ionicons name="cloud-offline-outline" size={13} color={colors.accent} />
@@ -524,7 +551,7 @@ export default function HomeScreen() {
                 filterMode === "checked-out" && styles.quickPillTextActive,
               ]}
             >
-              Out ({checkedOutItems.length})
+              Checked Out ({checkedOutItems.length})
             </Text>
           </Pressable>
           <Pressable
@@ -543,9 +570,31 @@ export default function HomeScreen() {
             disabled={exporting}
           >
             <Ionicons name="document-text-outline" size={13} color={colors.ink} />
-            <Text style={styles.quickPillText}>{exporting ? "Exporting..." : "Export"}</Text>
+            <Text style={styles.quickPillText}>{exporting ? "Exporting..." : "Export PDF/CSV"}</Text>
           </Pressable>
         </ScrollView>
+      )}
+
+      {showGuide && !query.trim() && (
+        <View style={styles.guideCard}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.guideTitle}>Quick Start Guide</Text>
+            <Pressable onPress={dismissGuide} hitSlop={8}>
+              <Text style={styles.guideDismiss}>Hide</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.guideStep}>
+            1. Tap Snap Your First Bin (or New Bin), open the lid, and take 1 photo. AI lists every
+            item inside.
+          </Text>
+          <Text style={styles.guideStep}>
+            2. Stickers are optional. Print Avery or thermal QR labels anytime in the Print Labels
+            tab.
+          </Text>
+          <Text style={styles.guideStep}>
+            3. Use Scan QR to open a stickered bin, or tap Search and Ask AI to find anything fast.
+          </Text>
+        </View>
       )}
 
       {error && (
@@ -660,10 +709,10 @@ export default function HomeScreen() {
               <View style={styles.onboardingIconWrap}>
                 <Ionicons name="camera-outline" size={28} color={colors.accent} />
               </View>
-              <Text style={styles.onboardingTitle}>Catalog your first bin in 15 seconds</Text>
+              <Text style={styles.onboardingTitle}>Start with one bin photo</Text>
               <Text style={styles.onboardingBody}>
-                No printed QR stickers needed yet. Snap a photo of any bin, shelf, or drawer and
-                let Amazon Nova list the contents - attach a QR sticker later anytime.
+                You do not need QR stickers to begin. Tap below to create your first bin and open
+                the camera — AI will list the items inside for you to review and save.
               </Text>
               <Pressable
                 style={[styles.primaryBtn, { width: "100%" }]}
@@ -671,14 +720,14 @@ export default function HomeScreen() {
                 disabled={quickStarting}
               >
                 <Text style={styles.primaryBtnText}>
-                  {quickStarting ? "Starting Camera..." : "Snap First Bin Now"}
+                  {quickStarting ? "Starting Camera..." : "Snap Your First Bin"}
                 </Text>
               </Pressable>
               <Pressable
                 style={[styles.outlineBtn, { width: "100%" }]}
                 onPress={() => router.push("/(tabs)/scan")}
               >
-                <Text style={styles.outlineBtnText}>Scan a QR Sticker</Text>
+                <Text style={styles.outlineBtnText}>Have a printed QR sticker? Scan it</Text>
               </Pressable>
             </View>
           }
@@ -751,10 +800,14 @@ export default function HomeScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="7K9M-2P4X"
+                  placeholderTextColor={colors.inkMuted}
                   autoCapitalize="characters"
                   value={newLabelCode}
                   onChangeText={setNewLabelCode}
                 />
+                <Text style={styles.fieldHint}>
+                  Leave blank if you do not have a sticker yet — you can attach one later.
+                </Text>
               </View>
               <View style={styles.field}>
                 <Text style={styles.label}>LOCATION</Text>
@@ -815,7 +868,7 @@ export default function HomeScreen() {
                 disabled={creating}
               >
                 <Text style={styles.primaryBtnText}>
-                  {creating ? "Creating..." : "Create"}
+                  {creating ? "Creating..." : "Create & Open Bin"}
                 </Text>
               </Pressable>
             </View>
@@ -874,7 +927,7 @@ export default function HomeScreen() {
                         <Text style={styles.roleTag}>{m.role}</Text>
                         {activeWorkspace.role === "owner" && m.role !== "owner" && (
                           <Pressable onPress={() => void handleRemoveMember(m.userId)}>
-                            <Ionicons name="trash-outline" size={16} color="#842514" />
+                            <Ionicons name="trash-outline" size={16} color={colors.dangerText} />
                           </Pressable>
                         )}
                       </View>
@@ -999,7 +1052,7 @@ export default function HomeScreen() {
               </View>
 
               <View style={[styles.field, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }]}>
-                <Text style={[styles.label, { color: "#842514" }]}>ACCOUNT &amp; PRIVACY</Text>
+                <Text style={[styles.label, { color: colors.dangerText }]}>ACCOUNT &amp; PRIVACY</Text>
                 <Pressable
                   style={styles.deleteAccountBtn}
                   onPress={handleDeleteAccountConfirm}
@@ -1205,12 +1258,12 @@ const styles = StyleSheet.create({
   deleteAccountBtn: {
     paddingVertical: 11,
     borderRadius: 8,
-    backgroundColor: "#fbeae7",
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: "#e6a89c",
+    borderColor: colors.dangerBorder,
     alignItems: "center",
   },
-  deleteAccountBtnText: { fontSize: 13, fontWeight: "700", color: "#842514" },
+  deleteAccountBtnText: { fontSize: 13, fontWeight: "700", color: colors.dangerText },
   listContent: { padding: 14, paddingBottom: 96, gap: 12 },
   sectionLabel: {
     fontSize: 11,
@@ -1272,6 +1325,52 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.ink,
   },
+  guideTogglePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgSubtle,
+  },
+  guideToggleText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.inkMuted,
+  },
+  guideCard: {
+    marginHorizontal: 14,
+    marginBottom: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    backgroundColor: colors.accentSoft,
+    gap: 5,
+  },
+  guideTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.ink,
+  },
+  guideDismiss: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.accent,
+  },
+  guideStep: {
+    fontSize: 12.5,
+    lineHeight: 17.5,
+    color: colors.ink,
+  },
+  fieldHint: {
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.inkMuted,
+  },
   containerCard: {
     backgroundColor: colors.surface,
     borderRadius: 14,
@@ -1317,11 +1416,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     padding: 10,
     borderRadius: 8,
-    backgroundColor: "#fbeae7",
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: "#e6a89c",
+    borderColor: colors.dangerBorder,
   },
-  errorText: { color: "#842514", fontSize: 13, fontWeight: "600" },
+  errorText: { color: colors.dangerText, fontSize: 13, fontWeight: "600" },
   fab: {
     position: "absolute",
     right: 18,
@@ -1403,7 +1502,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealSoft,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#b6cfd6",
+    borderColor: colors.accentBorder,
     padding: 12,
     gap: 8,
     marginTop: 6,

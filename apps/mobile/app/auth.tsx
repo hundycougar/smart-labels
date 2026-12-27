@@ -97,7 +97,7 @@ export default function AuthScreen() {
             <View style={styles.brandMark}>
               <Ionicons name="qr-code-outline" size={20} color="#ffffff" />
             </View>
-            <Text style={styles.brandText}>Smart Labels</Text>
+            <Text style={styles.brandText}>TagMyBins</Text>
           </View>
 
           <Text style={styles.title}>
@@ -118,7 +118,9 @@ export default function AuthScreen() {
                 ? "Enter your email and we will send a 6-digit password reset code."
                 : mode === "reset"
                   ? `Enter the reset code sent to ${email.trim() || "your email"} and your new password.`
-                  : "Scan QR stickers, capture container photos, and search everything with AWS AI."}
+                  : mode === "signup"
+                    ? "Next: we will send a 6-digit code to your email to verify your account."
+                    : "Photograph storage bins, print QR labels, and find anything in seconds."}
           </Text>
 
           {error && (
@@ -178,6 +180,11 @@ export default function AuthScreen() {
                 value={password}
                 onChangeText={setPassword}
               />
+              {(mode === "signup" || mode === "reset") && (
+                <Text style={styles.fieldHint}>
+                  Use at least 8 characters with 1 uppercase letter, 1 lowercase letter, and 1 number.
+                </Text>
+              )}
             </View>
           )}
 
@@ -303,6 +310,11 @@ const styles = StyleSheet.create({
   field: {
     gap: 5,
   },
+  fieldHint: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.inkMuted,
+  },
   label: {
     fontSize: 11,
     fontWeight: "700",
@@ -321,9 +333,9 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     marginTop: 6,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.ink,
     paddingVertical: 14,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: "center",
   },
   primaryBtnText: {
@@ -352,12 +364,12 @@ const styles = StyleSheet.create({
   errorBox: {
     padding: 10,
     borderRadius: 8,
-    backgroundColor: "#fbeae7",
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: "#e6a89c",
+    borderColor: colors.dangerBorder,
   },
   errorText: {
-    color: "#842514",
+    color: colors.dangerText,
     fontSize: 13,
     fontWeight: "600",
   },
@@ -366,7 +378,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
-    borderColor: "#b6cfd6",
+    borderColor: colors.accentBorder,
   },
   noticeText: {
     color: colors.teal,

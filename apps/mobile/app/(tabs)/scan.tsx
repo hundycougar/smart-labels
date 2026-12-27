@@ -348,7 +348,7 @@ export default function ScanScreen() {
             setStatusText(
               next
                 ? "Batch Pack ON: scan sticker -> snap photo -> auto-save"
-                : "Point camera at a Smart Label QR sticker",
+                : "Point camera at a TagMyBins QR sticker",
             );
           }}
         >
@@ -366,6 +366,13 @@ export default function ScanScreen() {
             <Text style={styles.packedPillText}>Packed: {packedCount}</Text>
           </View>
         )}
+      </View>
+      <View style={styles.modeHintBar}>
+        <Text style={styles.modeHintText}>
+          {batchMode
+            ? "Batch Pack mode: scan sticker -> snap open bin -> AI saves automatically and readies the next scan."
+            : "Standard mode: point at a TagMyBins QR sticker to open its bin or link a new sticker."}
+        </Text>
       </View>
 
       {permission?.granted ? (
@@ -440,6 +447,9 @@ export default function ScanScreen() {
             </Pressable>
           )}
         </View>
+        <Text style={styles.manualHint}>
+          No sticker yet? Use the Print Labels tab to print QR sheets, or enter an 8-character code below.
+        </Text>
         <View style={styles.manualRow}>
           <TextInput
             style={styles.input}
@@ -561,7 +571,19 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.accent,
   },
-  cameraWrap: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#141413" },
+  modeHintBar: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: colors.bgSubtle,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  modeHintText: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.inkMuted,
+  },
+  cameraWrap: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#111827" },
   reticle: {
     width: 220,
     height: 220,
@@ -575,7 +597,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "rgba(25, 24, 22, 0.78)",
+    backgroundColor: "rgba(17, 24, 39, 0.78)",
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
@@ -597,7 +619,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   overlaySub: {
-    color: "#d8d1c5",
+    color: "#d4d4d8",
     fontSize: 13,
     textAlign: "center",
   },
@@ -655,6 +677,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.ink,
   },
+  manualHint: { fontSize: 12, lineHeight: 16, color: colors.inkMuted },
   manualRow: { flexDirection: "row", gap: 8 },
   input: {
     borderWidth: 1,

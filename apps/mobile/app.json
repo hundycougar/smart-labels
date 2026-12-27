@@ -1,23 +1,23 @@
 {
   "expo": {
-    "name": "Smart Labels",
+    "name": "TagMyBins",
     "slug": "smart-labels",
     "scheme": "smartlabels",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#f5f2eb"
+      "backgroundColor": "#ffffff"
     },
     "android": {
       "package": "com.smartlabels.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#191816"
+        "backgroundColor": "#111827"
       },
       "permissions": [
         "CAMERA",

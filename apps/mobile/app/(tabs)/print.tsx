@@ -83,6 +83,14 @@ export default function PrintScreen() {
         Choose an Avery sticker sheet or thermal roll format to generate an exact-scale PDF.
       </Text>
 
+      <View style={styles.guideBox}>
+        <Text style={styles.guideTitle}>How printing works</Text>
+        <Text style={styles.guideText}>
+          1. Pick your sticker sheet size below. 2. Generate and print at 100% Actual Size. 3.
+          Stick a QR label on any bin and scan it in the Scan QR tab to link it.
+        </Text>
+      </View>
+
       {error && (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{error}</Text>
@@ -113,7 +121,7 @@ export default function PrintScreen() {
 
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.label}>COUNT</Text>
+          <Text style={styles.label}>STICKER COUNT (1-60)</Text>
           <TextInput
             style={styles.input}
             keyboardType="number-pad"
@@ -122,7 +130,7 @@ export default function PrintScreen() {
           />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.label}>HEADER TEXT</Text>
+          <Text style={styles.label}>LABEL HEADER (ROOM / CATEGORY)</Text>
           <TextInput
             style={styles.input}
             value={prefix}
@@ -149,6 +157,9 @@ export default function PrintScreen() {
             {result.labels.slice(0, 6).map((l) => l.shortCode).join(", ")}
             {result.labels.length > 6 ? " ..." : ""}
           </Text>
+          <Text style={styles.resultHint}>
+            Next: Print at 100% Actual Size, stick one on a bin, then scan it in the Scan QR tab.
+          </Text>
           <View style={styles.row}>
             <Pressable style={[styles.darkBtn, { flex: 1 }]} onPress={() => void handleAndroidPrint()}>
               <Text style={styles.darkBtnText}>Android Print</Text>
@@ -167,6 +178,16 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40, gap: 14 },
   title: { fontSize: 22, fontWeight: "800", color: colors.ink },
   sub: { fontSize: 13, color: colors.inkMuted },
+  guideBox: {
+    backgroundColor: colors.bgSubtle,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    padding: 12,
+    gap: 4,
+  },
+  guideTitle: { fontSize: 13, fontWeight: "700", color: colors.ink },
+  guideText: { fontSize: 12.5, lineHeight: 18, color: colors.inkMuted },
   list: { gap: 8 },
   tplCard: {
     backgroundColor: colors.surface,
@@ -198,7 +219,7 @@ const styles = StyleSheet.create({
   primaryBtn: {
     backgroundColor: colors.accent,
     paddingVertical: 14,
-    borderRadius: 10,
+    borderRadius: 999,
     alignItems: "center",
   },
   primaryBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
@@ -222,18 +243,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealSoft,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#b6cfd6",
+    borderColor: colors.accentBorder,
     padding: 14,
     gap: 10,
   },
   resultTitle: { fontSize: 14, fontWeight: "700", color: colors.ink },
   resultCodes: { fontSize: 12, color: colors.teal, fontWeight: "600" },
+  resultHint: { fontSize: 12, lineHeight: 17, color: colors.inkMuted },
   errorBox: {
     padding: 10,
     borderRadius: 8,
-    backgroundColor: "#fbeae7",
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: "#e6a89c",
+    borderColor: colors.dangerBorder,
   },
-  errorText: { color: "#842514", fontSize: 13, fontWeight: "600" },
+  errorText: { color: colors.dangerText, fontSize: 13, fontWeight: "600" },
 });

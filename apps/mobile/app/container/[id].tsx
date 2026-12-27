@@ -658,6 +658,18 @@ export default function ContainerDetailScreen() {
           </View>
         )}
 
+        {scanning && (
+          <View style={styles.scanningCard}>
+            <ActivityIndicator color={colors.accent} size="small" />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.scanningTitle}>Analyzing photo with AI...</Text>
+              <Text style={styles.meta}>
+                Uploading image and spotting visible items. This usually takes 4 to 8 seconds.
+              </Text>
+            </View>
+          </View>
+        )}
+
         {activePhoto ? (
           <View style={{ gap: 8 }}>
             <InteractivePhotoOverlay
@@ -689,9 +701,13 @@ export default function ContainerDetailScreen() {
           </View>
         ) : (
           <View style={styles.noPhoto}>
-            <Ionicons name="camera-outline" size={30} color={colors.inkMuted} />
-            <Text style={styles.meta}>
-              No photos yet. Snap or pick a photo to run Amazon Nova AI cataloging.
+            <Ionicons name="camera-outline" size={30} color={colors.accent} />
+            <Text style={styles.noPhotoTitle}>Add a photo to catalog this bin</Text>
+            <Text style={styles.noPhotoStep}>
+              Step 1: Open this bin and tap Take Photo (AI) below (or pick from Gallery).
+            </Text>
+            <Text style={styles.noPhotoStep}>
+              Step 2: Review the AI item list, fix anything needed, and tap Save to Container.
             </Text>
           </View>
         )}
@@ -704,7 +720,7 @@ export default function ContainerDetailScreen() {
           >
             <Ionicons name="camera-outline" size={16} color="#fff" />
             <Text style={styles.primaryBtnText}>
-              {scanning ? "Scanning..." : "Camera AI"}
+              {scanning ? "Scanning..." : "Take Photo (AI)"}
             </Text>
           </Pressable>
           <Pressable
@@ -717,11 +733,16 @@ export default function ContainerDetailScreen() {
           </Pressable>
           <Pressable style={styles.outlineBtn} onPress={() => openAddManualModal(null)}>
             <Ionicons name="add" size={16} color={colors.ink} />
-            <Text style={styles.outlineBtnText}>Manual</Text>
+            <Text style={styles.outlineBtnText}>Add Item</Text>
           </Pressable>
         </View>
 
         <Text style={styles.sectionLabel}>ITEMS ({numberedItems.length})</Text>
+        {numberedItems.length > 0 && (
+          <Text style={styles.hint}>
+            Tap any item below to change quantity, check it out, add value/serial, or remove it.
+          </Text>
+        )}
         <View style={{ gap: 8 }}>
           {numberedItems.length === 0 ? (
             <Text style={styles.meta}>No items cataloged yet.</Text>
@@ -834,6 +855,9 @@ export default function ContainerDetailScreen() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { maxHeight: "88%" }]}>
             <Text style={styles.modalTitle}>Review AI Scan</Text>
+            <Text style={styles.meta}>
+              Edit any name, adjust counts, or remove mistakes before saving to this bin.
+            </Text>
             <ScrollView contentContainerStyle={{ gap: 10 }}>
               {suggestedName && suggestedName !== container.name && (
                 <View style={styles.suggestBox}>
@@ -1131,15 +1155,25 @@ export default function ContainerDetailScreen() {
                 ))}
               </View>
               {container.labelCode && (
-                <Pressable style={styles.outlineBtn} onPress={() => void handleUnlinkLabel()}>
-                  <Text style={styles.outlineBtnText}>
-                    Unlink & Reuse Sticker ({container.labelCode})
+                <View style={{ gap: 4 }}>
+                  <Pressable style={styles.outlineBtn} onPress={() => void handleUnlinkLabel()}>
+                    <Text style={styles.outlineBtnText}>
+                      Unlink &amp; Reuse Sticker ({container.labelCode})
+                    </Text>
+                  </Pressable>
+                  <Text style={styles.meta}>
+                    Frees this QR sticker for another bin without deleting this container or items.
                   </Text>
-                </Pressable>
+                </View>
               )}
-              <Pressable style={styles.dangerBtn} onPress={handleDeleteContainer}>
-                <Text style={styles.dangerBtnText}>Delete Container</Text>
-              </Pressable>
+              <View style={{ gap: 4 }}>
+                <Pressable style={styles.dangerBtn} onPress={handleDeleteContainer}>
+                  <Text style={styles.dangerBtnText}>Delete Container</Text>
+                </Pressable>
+                <Text style={styles.meta}>
+                  Permanently deletes this bin, its photos, and its cataloged items.
+                </Text>
+              </View>
             </ScrollView>
             <View style={styles.actions}>
               <Pressable
@@ -1200,14 +1234,27 @@ const styles = StyleSheet.create({
   },
   hint: { fontSize: 12, color: colors.inkMuted },
   noPhoto: {
-    padding: 32,
+    padding: 24,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bgSubtle,
     alignItems: "center",
     gap: 8,
   },
+  noPhotoTitle: { fontSize: 15, fontWeight: "700", color: colors.ink, textAlign: "center" },
+  noPhotoStep: { fontSize: 12.5, lineHeight: 18, color: colors.inkMuted, textAlign: "center" },
+  scanningCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    backgroundColor: colors.accentSoft,
+  },
+  scanningTitle: { fontSize: 14, fontWeight: "700", color: colors.ink },
   actions: { flexDirection: "row", gap: 8 },
   primaryBtn: {
     flexDirection: "row",
@@ -1245,14 +1292,14 @@ const styles = StyleSheet.create({
   },
   outlineBtnText: { color: colors.ink, fontSize: 13, fontWeight: "700" },
   dangerBtn: {
-    backgroundColor: "#fbeae7",
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: "#e6a89c",
+    borderColor: colors.dangerBorder,
     paddingVertical: 11,
     borderRadius: 10,
     alignItems: "center",
   },
-  dangerBtnText: { color: "#842514", fontSize: 13, fontWeight: "700" },
+  dangerBtnText: { color: colors.dangerText, fontSize: 13, fontWeight: "700" },
   sectionLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8, color: colors.inkMuted, marginTop: 4 },
   itemCard: {
     gap: 10,
@@ -1289,11 +1336,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 7,
-    backgroundColor: "#fbeae7",
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: "#e6a89c",
+    borderColor: colors.dangerBorder,
   },
-  smallDangerText: { fontSize: 12, fontWeight: "700", color: "#842514" },
+  smallDangerText: { fontSize: 12, fontWeight: "700", color: colors.dangerText },
   smallTealBtn: {
     alignSelf: "flex-start",
     paddingHorizontal: 10,
@@ -1307,7 +1354,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
-    borderColor: "#b6cfd6",
+    borderColor: colors.accentBorder,
     gap: 8,
   },
   draftRow: {
@@ -1346,11 +1393,11 @@ const styles = StyleSheet.create({
   errorBox: {
     padding: 10,
     borderRadius: 8,
-    backgroundColor: "#fbeae7",
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: "#e6a89c",
+    borderColor: colors.dangerBorder,
   },
-  errorText: { color: "#842514", fontSize: 13, fontWeight: "600" },
+  errorText: { color: colors.dangerText, fontSize: 13, fontWeight: "600" },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",

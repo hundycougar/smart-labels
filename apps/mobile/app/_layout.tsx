@@ -25,7 +25,7 @@ function AuthNavigatorGuard({ children }: { children: React.ReactNode }) {
     return (
       <View style={styles.splash}>
         <ActivityIndicator size="large" color={colors.accent} />
-        <Text style={styles.splashText}>Loading Smart Labels...</Text>
+        <Text style={styles.splashText}>Loading TagMyBins...</Text>
       </View>
     );
   }
@@ -48,8 +48,8 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="container/[id]" options={{ title: "Container" }} />
-            <Stack.Screen name="l/[shortCode]" options={{ title: "Smart Label" }} />
+            <Stack.Screen name="container/[id]" options={{ title: "Bin Details" }} />
+            <Stack.Screen name="l/[shortCode]" options={{ title: "TagMyBins Label" }} />
             <Stack.Screen name="auth" options={{ headerShown: false }} />
           </Stack>
         </AuthNavigatorGuard>

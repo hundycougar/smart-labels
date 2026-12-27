@@ -39,7 +39,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Containers",
+          title: "My Bins",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="cube-outline" size={size} color={color} />
           ),
@@ -57,7 +57,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="print"
         options={{
-          title: "Print",
+          title: "Print Labels",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="print-outline" size={size} color={color} />
           ),
