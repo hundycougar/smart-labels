@@ -133,8 +133,11 @@ export function Layout() {
             flexWrap: "wrap",
           }}
         >
-          <span>Smart Labels Home Inventory</span>
+          <span>TagMyBins — Printable QR Labels &amp; Home Inventory</span>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+            <a href="/downloads/tagmybins-latest.apk" download="TagMyBins-v1.3.0.apk">
+              Android App
+            </a>
             <Link to="/privacy">Privacy Policy</Link>
             <Link to="/terms">Terms of Service</Link>
             <Link to="/delete-account">Delete Account</Link>

@@ -59,7 +59,7 @@ export function PublicLayout() {
             flexWrap: "wrap",
           }}
         >
-          <span>Smart Labels Home Inventory</span>
+          <span>TagMyBins — Printable QR Labels &amp; Home Inventory</span>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
             <Link to="/privacy">Privacy Policy</Link>
             <Link to="/terms">Terms of Service</Link>

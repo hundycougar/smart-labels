@@ -89,10 +89,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <span className="brand-mark">
             <QrCode size={16} strokeWidth={2.4} />
           </span>
-          <span>Smart Labels</span>
+          <span>TagMyBins</span>
         </div>
 
-        <h1 className="page-title" style={{ fontSize: 22 }}>
+        <h1 className="page-title" style={{ fontSize: 28 }}>
           {mode === "signin"
             ? "Sign in"
             : mode === "signup"
