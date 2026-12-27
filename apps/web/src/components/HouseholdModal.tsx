@@ -158,7 +158,7 @@ export function HouseholdModal({
         position: "fixed",
         inset: 0,
         zIndex: 60,
-        background: "rgba(25,24,22,0.5)",
+        background: "rgba(17,24,39,0.45)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -359,21 +359,21 @@ export function HouseholdModal({
               </span>
             </div>
           )}
-          <div className="label-field" style={{ color: "#842514" }}>
+          <div className="label-field" style={{ color: "#b91c1c" }}>
             Account &amp; Privacy
           </div>
           {!confirmDelete ? (
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              style={{ borderColor: "#e6a89c", color: "#842514" }}
+              style={{ borderColor: "#fecaca", color: "#b91c1c" }}
               onClick={() => setConfirmDelete(true)}
             >
               Delete Account
             </button>
           ) : (
-            <div style={{ padding: 12, borderRadius: 8, background: "#fbeae7", border: "1px solid #e6a89c" }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: "#842514", marginBottom: 8 }}>
+            <div style={{ padding: 12, borderRadius: 8, background: "#fef2f2", border: "1px solid #fecaca" }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#b91c1c", marginBottom: 8 }}>
                 This permanently deletes your owned spaces, containers, labels, and login. Type DELETE to confirm.
               </div>
               <div style={{ display: "flex", gap: 8 }}>
@@ -386,7 +386,7 @@ export function HouseholdModal({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  style={{ background: "#842514", color: "#fff" }}
+                  style={{ background: "#b91c1c", color: "#fff" }}
                   onClick={handleDeleteAccount}
                   disabled={busy}
                 >

@@ -162,15 +162,15 @@ function SampleQrMatrix({ size, seed }: { size: number; seed: string }) {
       style={{ display: "block", flexShrink: 0 }}
     >
       <rect width={cells} height={cells} fill="#ffffff" />
-      <rect x="0" y="0" width="3" height="3" fill="#171614" />
+      <rect x="0" y="0" width="3" height="3" fill="#111827" />
       <rect x="0.5" y="0.5" width="2" height="2" fill="#ffffff" />
-      <rect x="1" y="1" width="1" height="1" fill="#171614" />
-      <rect x={cells - 3} y="0" width="3" height="3" fill="#171614" />
+      <rect x="1" y="1" width="1" height="1" fill="#111827" />
+      <rect x={cells - 3} y="0" width="3" height="3" fill="#111827" />
       <rect x={cells - 2.5} y="0.5" width="2" height="2" fill="#ffffff" />
-      <rect x={cells - 2} y="1" width="1" height="1" fill="#171614" />
-      <rect x="0" y={cells - 3} width="3" height="3" fill="#171614" />
+      <rect x={cells - 2} y="1" width="1" height="1" fill="#111827" />
+      <rect x="0" y={cells - 3} width="3" height="3" fill="#111827" />
       <rect x="0.5" y={cells - 2.5} width="2" height="2" fill="#ffffff" />
-      <rect x="1" y={cells - 2} width="1" height="1" fill="#171614" />
+      <rect x="1" y={cells - 2} width="1" height="1" fill="#111827" />
       {rects.map((pt, i) => (
         <rect
           key={`${pt.x}-${pt.y}-${i}`}
@@ -178,7 +178,7 @@ function SampleQrMatrix({ size, seed }: { size: number; seed: string }) {
           y={pt.y}
           width="0.92"
           height="0.92"
-          fill="#171614"
+          fill="#111827"
         />
       ))}
     </svg>
@@ -235,7 +235,6 @@ export function LandingPage() {
         <section className="ed-band-hero">
           <div className="ed-hero-grid">
             <div className="ed-hero-copy">
-              <div className="ed-catalog-tag">No. 01 — Printable QR &amp; Vision Index</div>
               <h1 className="ed-hero-title">
                 Know what is inside every bin <em>before</em> you pull it down.
               </h1>
@@ -247,7 +246,7 @@ export function LandingPage() {
                 <a
                   href={ANDROID_APK_URL}
                   download="TagMyBins-v1.3.0.apk"
-                  className="btn btn-primary ed-btn-lg"
+                  className="btn btn-dark ed-btn-lg"
                 >
                   <Download size={16} />
                   Download Android App
@@ -323,7 +322,6 @@ export function LandingPage() {
         <section id="labels" className="ed-band">
           <div className="ed-bench-grid">
             <div>
-              <div className="ed-catalog-tag">No. 02 — Print Studio</div>
               <h2 className="ed-section-title">Print your own stickers. Zero pack lock-in.</h2>
               <p className="ed-body">
                 No waiting for pre-printed sheets in the mail. Type a room or category prefix, pick
@@ -400,10 +398,9 @@ export function LandingPage() {
                 src="/images/moving-boxes.jpg"
                 alt="Three stacked kraft cardboard moving boxes on oak flooring with square black-and-white QR stickers on the upper right corners"
               />
-              <figcaption>FIG. 02 — Batch Pack Mode · Rapid QR scan to auto-catalog</figcaption>
+              <figcaption>Batch Pack Mode — Rapid QR scan to auto-catalog</figcaption>
             </figure>
             <div>
-              <div className="ed-catalog-tag">No. 03 — Moving &amp; Storage</div>
               <h2 className="ed-section-title">
                 Pack twenty boxes without handwriting one label.
               </h2>
@@ -434,7 +431,6 @@ export function LandingPage() {
         <section className="ed-band">
           <div className="ed-split ed-split-reverse">
             <div>
-              <div className="ed-catalog-tag">No. 04 — Records &amp; Loans</div>
               <h2 className="ed-section-title">
                 A photo-backed home ledger ready when you need it.
               </h2>
@@ -463,14 +459,13 @@ export function LandingPage() {
                 src="/images/tools-flatlay.jpg"
                 alt="Overhead photograph of an open black utility case neatly holding a yellow cordless drill, two battery packs, a camera lens, and a steel tape measure"
               />
-              <figcaption>FIG. 03 — Inventory Ledger · Photo, serials &amp; PDF export</figcaption>
+              <figcaption>Inventory Ledger — Photo, serials &amp; PDF export</figcaption>
             </figure>
           </div>
         </section>
 
         {/* Section 5: Calm Spec-Table Pricing */}
         <section id="pricing" className="ed-band">
-          <div className="ed-catalog-tag">No. 05 — Plans</div>
           <h2 className="ed-section-title">Simple limits. No sticker lock-in.</h2>
           <p className="ed-body">
             Start free with generous monthly AI limits and unlimited manual bins, household
@@ -530,7 +525,6 @@ export function LandingPage() {
 
         {/* Section 6: Quiet 2-Column FAQ Ledger */}
         <section id="faq" className="ed-band">
-          <div className="ed-catalog-tag">No. 06 — Reference</div>
           <h2 className="ed-section-title">Common questions</h2>
           <div className="ed-faq-grid">
             {FAQ_ITEMS.map((item) => (

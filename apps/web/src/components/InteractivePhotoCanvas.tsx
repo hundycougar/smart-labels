@@ -61,8 +61,8 @@ export function InteractivePhotoCanvas({
               width={it.bbox.x2 - it.bbox.x1}
               height={it.bbox.y2 - it.bbox.y1}
               rx={16}
-              fill="rgba(195, 79, 43, 0.16)"
-              stroke="#c34f2b"
+              fill="rgba(21, 128, 61, 0.16)"
+              stroke="#15803d"
               strokeWidth={6}
               pointerEvents="none"
             />
@@ -78,12 +78,12 @@ export function InteractivePhotoCanvas({
                 cx={cx}
                 cy={cy}
                 r={34}
-                fill="rgba(39, 89, 102, 0.25)"
-                stroke="#275966"
+                fill="rgba(17, 24, 39, 0.16)"
+                stroke="#111827"
                 strokeWidth={5}
                 strokeDasharray="10 6"
               />
-              <circle cx={cx} cy={cy} r={10} fill="#275966" />
+              <circle cx={cx} cy={cy} r={10} fill="#111827" />
             </g>
           );
         })()}
@@ -105,7 +105,7 @@ export function InteractivePhotoCanvas({
                 cx={cx}
                 cy={cy}
                 r={isSelected ? 34 : 26}
-                fill={isSelected ? "#c34f2b" : "rgba(25, 24, 22, 0.88)"}
+                fill={isSelected ? "#15803d" : "rgba(17, 24, 39, 0.88)"}
                 stroke="#ffffff"
                 strokeWidth={5}
               />

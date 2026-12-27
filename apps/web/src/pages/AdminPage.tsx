@@ -125,7 +125,7 @@ function ActivityTrendChart({ points }: { points: DailyActivityPoint[] }) {
                 y1={y}
                 x2={width - padRight}
                 y2={y}
-                stroke="#e5dfd3"
+                stroke="#e4e4e7"
                 strokeWidth="1"
               />
               <text
@@ -133,7 +133,7 @@ function ActivityTrendChart({ points }: { points: DailyActivityPoint[] }) {
                 y={y + 4}
                 textAnchor="end"
                 fontSize="10"
-                fill="#5e5950"
+                fill="#52525b"
                 fontFamily="IBM Plex Mono, monospace"
               >
                 {tick}
@@ -161,7 +161,7 @@ function ActivityTrendChart({ points }: { points: DailyActivityPoint[] }) {
                   width={barW}
                   height={Math.max(2, totalH)}
                   rx={2}
-                  fill="#275966"
+                  fill="#111827"
                 />
               )}
               {aiH > 0 && (
@@ -171,7 +171,7 @@ function ActivityTrendChart({ points }: { points: DailyActivityPoint[] }) {
                   width={barW}
                   height={Math.max(2, aiH)}
                   rx={2}
-                  fill="#c34f2b"
+                  fill="#15803d"
                 />
               )}
               {idx % labelEvery === 0 && (
@@ -180,7 +180,7 @@ function ActivityTrendChart({ points }: { points: DailyActivityPoint[] }) {
                   y={height - 10}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#5e5950"
+                  fill="#52525b"
                   fontFamily="IBM Plex Mono, monospace"
                 >
                   {pt.date.slice(5)}
@@ -430,7 +430,7 @@ export function AdminPage() {
   if (forbidden) {
     return (
       <div className="card card-pad" style={{ maxWidth: 520, margin: "40px auto", textAlign: "center" }}>
-        <ShieldAlert size={36} color="#842514" style={{ marginBottom: 10 }} />
+        <ShieldAlert size={36} color="#b91c1c" style={{ marginBottom: 10 }} />
         <h1 className="page-title" style={{ fontSize: 22 }}>Admin access required</h1>
         <p className="page-subtitle" style={{ margin: "8px auto 0" }}>
           This reporting page is restricted to Smart Labels administrators. Sign in with an admin
@@ -558,7 +558,7 @@ export function AdminPage() {
                   AI: {report.summary.aiEventsInWindow.toLocaleString()}
                 </span>
                 {report.summary.errorEventsInWindow > 0 && (
-                  <span className="badge" style={{ background: "#fbeae7", color: "#842514" }}>
+                  <span className="badge" style={{ background: "#fef2f2", color: "#b91c1c" }}>
                     Errors: {report.summary.errorEventsInWindow}
                   </span>
                 )}
@@ -612,7 +612,7 @@ export function AdminPage() {
                   <div className="footprint-tile-val">
                     {report.footprint.photosCompleted} / {report.footprint.photosTotal}
                     {report.footprint.photosFailed > 0 ? (
-                      <span style={{ fontSize: 12, color: "#842514", marginLeft: 6 }}>
+                      <span style={{ fontSize: 12, color: "#b91c1c", marginLeft: 6 }}>
                         ({report.footprint.photosFailed} fail)
                       </span>
                     ) : null}
@@ -689,7 +689,7 @@ export function AdminPage() {
                         </td>
                         <td>
                           {c.errors > 0 ? (
-                            <span className="badge" style={{ background: "#fbeae7", color: "#842514" }}>
+                            <span className="badge" style={{ background: "#fef2f2", color: "#b91c1c" }}>
                               {c.errors}
                             </span>
                           ) : (

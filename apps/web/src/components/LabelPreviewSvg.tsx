@@ -52,8 +52,8 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
               width={labelW}
               height={labelH}
               rx={template.cornerRadiusIn * scale}
-              fill={active ? "#faf8f4" : "#f5f3ee"}
-              stroke={template.showCutGuides ? "#9e9688" : "#c8c0b2"}
+              fill={active ? "#ffffff" : "#f8fafc"}
+              stroke={template.showCutGuides ? "#a1a1aa" : "#d4d4d8"}
               strokeWidth={template.showCutGuides ? 1.5 : 1.2}
               strokeDasharray={template.showCutGuides ? "6 4" : undefined}
             />
@@ -66,7 +66,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                   width={qrSize}
                   height={qrSize}
                   fill="#ffffff"
-                  stroke="#d5cfc3"
+                  stroke="#e4e4e7"
                   strokeWidth={1}
                 />
                 <rect
@@ -75,7 +75,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                   width={qrSize * 0.28}
                   height={qrSize * 0.28}
                   fill="none"
-                  stroke="#191816"
+                  stroke="#111827"
                   strokeWidth={Math.max(1.6, qrSize * 0.055)}
                 />
                 <rect
@@ -84,7 +84,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                   width={qrSize * 0.28}
                   height={qrSize * 0.28}
                   fill="none"
-                  stroke="#191816"
+                  stroke="#111827"
                   strokeWidth={Math.max(1.6, qrSize * 0.055)}
                 />
                 <rect
@@ -93,7 +93,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                   width={qrSize * 0.28}
                   height={qrSize * 0.28}
                   fill="none"
-                  stroke="#191816"
+                  stroke="#111827"
                   strokeWidth={Math.max(1.6, qrSize * 0.055)}
                 />
                 <rect
@@ -101,14 +101,14 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                   y={qrY + qrSize * 0.44}
                   width={qrSize * 0.14}
                   height={qrSize * 0.14}
-                  fill="#191816"
+                  fill="#111827"
                 />
                 <rect
                   x={qrX + qrSize * 0.66}
                   y={qrY + qrSize * 0.62}
                   width={qrSize * 0.14}
                   height={qrSize * 0.14}
-                  fill="#c34f2b"
+                  fill="#15803d"
                 />
 
                 {isWide ? (
@@ -118,7 +118,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                       y={y + pad + 4}
                       width={Math.min(36, labelW * 0.16)}
                       height={3.5}
-                      fill="#c34f2b"
+                      fill="#15803d"
                     />
                     <text
                       x={qrX + qrSize + pad}
@@ -126,7 +126,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                       fontSize={Math.max(7, Math.min(13, labelH * 0.095))}
                       fontFamily="IBM Plex Mono, monospace"
                       fontWeight={600}
-                      fill="#6e685d"
+                      fill="#52525b"
                     >
                       {header}
                     </text>
@@ -136,7 +136,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                       fontSize={Math.max(11, Math.min(24, labelH * 0.19))}
                       fontFamily="IBM Plex Mono, monospace"
                       fontWeight={700}
-                      fill="#191816"
+                      fill="#111827"
                     >
                       {sampleCode}
                     </text>
@@ -146,7 +146,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                         y1={y + labelH - pad - 10}
                         x2={x + labelW - pad}
                         y2={y + labelH - pad - 10}
-                        stroke="#c8c0b2"
+                        stroke="#d4d4d8"
                         strokeWidth={1.2}
                       />
                     )}
@@ -160,7 +160,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                       fontSize={Math.max(7, Math.min(14, labelW * 0.055))}
                       fontFamily="IBM Plex Mono, monospace"
                       fontWeight={700}
-                      fill="#c34f2b"
+                      fill="#15803d"
                     >
                       {header}
                     </text>
@@ -171,7 +171,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                       fontSize={Math.max(10, Math.min(28, labelW * 0.105))}
                       fontFamily="IBM Plex Mono, monospace"
                       fontWeight={700}
-                      fill="#191816"
+                      fill="#111827"
                     >
                       {sampleCode}
                     </text>
@@ -181,7 +181,7 @@ export function LabelPreviewSvg({ template, count, prefix }: LabelPreviewSvgProp
                         y1={y + labelH - pad * 1.1}
                         x2={x + labelW - pad * 1.4}
                         y2={y + labelH - pad * 1.1}
-                        stroke="#c8c0b2"
+                        stroke="#d4d4d8"
                         strokeWidth={1.4}
                       />
                     )}

@@ -120,7 +120,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               padding: "10px 12px",
               borderRadius: 6,
               background: "var(--teal-soft)",
-              border: "1px solid #b6cfd6",
+              border: "1px solid #bbf7d0",
               color: "var(--teal)",
               fontSize: 13,
               fontWeight: 600,

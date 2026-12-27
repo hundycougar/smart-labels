@@ -197,7 +197,7 @@ export function ContainersPage() {
             padding: "10px 14px",
             borderRadius: 8,
             background: "var(--teal-soft)",
-            border: "1px solid #b6cfd6",
+            border: "1px solid #bbf7d0",
             color: "var(--teal)",
             fontSize: 13,
             fontWeight: 600,
@@ -459,7 +459,7 @@ export function ContainersPage() {
                 {c.coverThumbUrl ? (
                   <img src={c.coverThumbUrl} alt={c.name} />
                 ) : (
-                  <Box size={32} color="#8f8779" />
+                  <Box size={32} color="#71717a" />
                 )}
               </div>
               <div className="container-body">

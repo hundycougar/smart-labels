@@ -130,7 +130,7 @@ export function DeleteAccountPage() {
               padding: "12px 14px",
               borderRadius: 8,
               background: "var(--teal-soft)",
-              border: "1px solid #b6cfd6",
+              border: "1px solid #bbf7d0",
               color: "var(--teal)",
               fontSize: 14,
               fontWeight: 600,
@@ -152,19 +152,19 @@ export function DeleteAccountPage() {
             style={{
               padding: 16,
               borderRadius: 10,
-              background: "#fbeae7",
-              border: "1px solid #e6a89c",
+              background: "#fef2f2",
+              border: "1px solid #fecaca",
               display: "flex",
               flexDirection: "column",
               gap: 10,
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: "#842514" }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#b91c1c" }}>
               {session
                 ? `Signed in as ${session.email}. This action cannot be undone.`
                 : "Local development mode: this deletes the active local test account data."}
             </div>
-            <label className="label-field" htmlFor="confirm-delete-input" style={{ color: "#842514" }}>
+            <label className="label-field" htmlFor="confirm-delete-input" style={{ color: "#b91c1c" }}>
               Type DELETE to confirm permanent deletion
             </label>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -179,7 +179,7 @@ export function DeleteAccountPage() {
               <button
                 type="submit"
                 className="btn"
-                style={{ background: "#842514", color: "#fff" }}
+                style={{ background: "#b91c1c", color: "#fff" }}
                 disabled={busy}
               >
                 {busy ? "Deleting..." : "Permanently Delete Account"}
