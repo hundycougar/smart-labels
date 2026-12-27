@@ -59,12 +59,11 @@ export function Layout() {
             <span className="brand-mark">
               <QrCode size={16} strokeWidth={2.4} />
             </span>
-            <span>Smart Labels</span>
+            <span>TagMyBins</span>
           </NavLink>
           <nav className="nav-links" aria-label="Primary">
             <NavLink
-              to="/"
-              end
+              to="/studio"
               className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
             >
               <Printer size={15} />

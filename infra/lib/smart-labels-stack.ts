@@ -20,6 +20,7 @@ import * as route53 from "aws-cdk-lib/aws-route53";
 import * as targets from "aws-cdk-lib/aws-route53-targets";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as ses from "aws-cdk-lib/aws-ses";
+import * as sesActions from "aws-cdk-lib/aws-ses-actions";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as snsSubscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import type { Construct } from "constructs";
@@ -40,6 +41,10 @@ export interface SmartLabelsStackProps extends cdk.StackProps {
   monthlyBudgetUsd?: number;
   /** Email address to receive CloudWatch operational alarm notifications. */
   alarmAlertEmail?: string;
+  /** Existing active SES ReceiptRuleSet name to attach catch-all inbound mail forwarding rule without replacing existing rules. */
+  sesReceiptRuleSetName?: string;
+  /** Verified destination email address to receive catch-all forwarded emails for appDomain. */
+  inboundEmailForwardTo?: string;
 }
 
 export class SmartLabelsStack extends cdk.Stack {
@@ -83,6 +88,83 @@ export class SmartLabelsStack extends cdk.Stack {
         recordName: `_dmarc.${props.appDomain}`,
         values: ["v=DMARC1; p=none;"],
       });
+
+      if (props.sesReceiptRuleSetName && props.inboundEmailForwardTo) {
+        new route53.MxRecord(this, "SesInboundMxRecord", {
+          zone: hostedZone,
+          recordName: props.appDomain,
+          values: [{ priority: 10, hostName: `inbound-smtp.${this.region}.amazonaws.com` }],
+        });
+
+        const inboundMailBucket = new s3.Bucket(this, "InboundMailBucket", {
+          encryption: s3.BucketEncryption.S3_MANAGED,
+          blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+          enforceSSL: true,
+          lifecycleRules: [
+            {
+              id: "ExpireInboundMail",
+              prefix: "inbound/",
+              expiration: cdk.Duration.days(30),
+            },
+          ],
+          removalPolicy: cdk.RemovalPolicy.DESTROY,
+          autoDeleteObjects: true,
+        });
+
+        const mailForwardFn = new lambdaNodejs.NodejsFunction(this, "MailForwardHandler", {
+          runtime: lambda.Runtime.NODEJS_22_X,
+          architecture: lambda.Architecture.ARM_64,
+          entry: path.join(__dirname, "../../services/api/src/mail-forward-lambda.ts"),
+          handler: "handler",
+          timeout: cdk.Duration.seconds(30),
+          memorySize: 256,
+          bundling: {
+            format: lambdaNodejs.OutputFormat.ESM,
+            target: "node22",
+            mainFields: ["module", "main"],
+            banner:
+              "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
+          },
+          environment: {
+            INBOUND_MAIL_BUCKET: inboundMailBucket.bucketName,
+            INBOUND_MAIL_PREFIX: "inbound/",
+            APP_DOMAIN: props.appDomain,
+            FORWARD_FROM_EMAIL: `forwarder@${props.appDomain}`,
+            FORWARD_TO_EMAIL: props.inboundEmailForwardTo,
+          },
+        });
+        inboundMailBucket.grantRead(mailForwardFn);
+        mailForwardFn.addToRolePolicy(
+          new iam.PolicyStatement({
+            sid: "AllowSesForwardRawEmail",
+            effect: iam.Effect.ALLOW,
+            actions: ["ses:SendRawEmail", "ses:SendEmail"],
+            resources: [`arn:aws:ses:${this.region}:${this.account}:identity/*`],
+          }),
+        );
+
+        const existingRuleSet = ses.ReceiptRuleSet.fromReceiptRuleSetName(
+          this,
+          "ExistingReceiptRuleSet",
+          props.sesReceiptRuleSetName,
+        );
+        existingRuleSet.addRule("CatchAllInboundForwardRule", {
+          receiptRuleName: `smartlabels-catchall-${props.appDomain.replace(/[^a-zA-Z0-9-]/g, "-")}`,
+          recipients: [props.appDomain],
+          scanEnabled: true,
+          tlsPolicy: ses.TlsPolicy.OPTIONAL,
+          actions: [
+            new sesActions.S3({
+              bucket: inboundMailBucket,
+              objectKeyPrefix: "inbound/",
+            }),
+            new sesActions.Lambda({
+              function: mailForwardFn,
+              invocationType: sesActions.LambdaInvocationType.EVENT,
+            }),
+          ],
+        });
+      }
     }
 
     // Network: keep existing VPC and subnet definitions unchanged to avoid DB replacement,

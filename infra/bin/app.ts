@@ -22,6 +22,8 @@ const stack = new SmartLabelsStack(app, "SmartLabelsStack", {
       ? parsedBudget
       : undefined,
   alarmAlertEmail: process.env.ALARM_ALERT_EMAIL?.trim() || undefined,
+  sesReceiptRuleSetName: process.env.SES_RECEIPT_RULE_SET_NAME?.trim() || undefined,
+  inboundEmailForwardTo: process.env.INBOUND_EMAIL_FORWARD_TO?.trim() || undefined,
   description:
     "Smart Labels V1 serverless stack (Cognito, Aurora PG Serverless v2, S3, CloudFront, HTTP API, Lambda, Bedrock)",
 });

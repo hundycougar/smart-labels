@@ -10,7 +10,7 @@ export function PublicLayout() {
             <span className="brand-mark">
               <QrCode size={16} strokeWidth={2.4} />
             </span>
-            <span>Smart Labels</span>
+            <span>TagMyBins</span>
           </Link>
           <nav className="nav-links" aria-label="Legal and account navigation">
             <NavLink
@@ -31,7 +31,7 @@ export function PublicLayout() {
             >
               Delete Account
             </NavLink>
-            <Link to="/" className="btn btn-primary btn-sm" style={{ marginLeft: 4 }}>
+            <Link to="/studio" className="btn btn-primary btn-sm" style={{ marginLeft: 4 }}>
               Open App
             </Link>
           </nav>

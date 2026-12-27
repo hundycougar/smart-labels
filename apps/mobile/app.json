@@ -47,7 +47,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Smart Labels to scan QR stickers and photograph container contents."
+          "cameraPermission": "Allow Smart Labels to scan QR stickers and photograph container contents.",
+          "recordAudioAndroid": false
         }
       ]
     ],
