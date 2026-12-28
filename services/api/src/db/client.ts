@@ -10,33 +10,134 @@ const { Pool } = pg;
 // Union of RDS Data API (Lambda, NAT-free) and node-postgres (local DATABASE_URL fallback)
 export type AppDb = AwsDataApiPgDatabase<typeof schema> | NodePgDatabase<typeof schema>;
 
+export class DatabaseResumingError extends Error {
+  readonly statusCode = 503;
+  readonly code = "DATABASE_RESUMING";
+  readonly retryAfterSeconds: number;
+
+  constructor(
+    message = "Database is waking up. Please retry in a few seconds.",
+    retryAfterSeconds = 5,
+    cause?: unknown,
+  ) {
+    super(message, cause !== undefined ? { cause } : undefined);
+    this.name = "DatabaseResumingError";
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+export function isDatabaseResumingError(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current != null; depth += 1) {
+    if (current instanceof DatabaseResumingError) {
+      return true;
+    }
+    if (typeof current === "object") {
+      const e = current as { name?: unknown; message?: unknown; cause?: unknown };
+      if (e.name === "DatabaseResumingError" || e.name === "DatabaseResumingException") {
+        return true;
+      }
+      if (
+        typeof e.message === "string" &&
+        /is resuming|auto-paused|database is waking up/i.test(e.message)
+      ) {
+        return true;
+      }
+      current = e.cause;
+    } else {
+      break;
+    }
+  }
+  return false;
+}
+
+export interface AuroraResumeRetryOptions {
+  budgetMs?: number;
+  retryDelayMs?: number;
+}
+
+function parseResumeBudgetMs(override?: number): number {
+  if (typeof override === "number" && Number.isFinite(override) && override > 0) {
+    return override;
+  }
+  const envVal = process.env.DB_RESUME_BUDGET_MS?.trim();
+  if (envVal) {
+    const parsed = Number.parseInt(envVal, 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  return 18_000;
+}
+
+export function withAuroraResumeRetry<T extends (...args: any[]) => Promise<any>>(
+  rawSend: T,
+  options?: AuroraResumeRetryOptions,
+): T {
+  const retryDelayMs =
+    typeof options?.retryDelayMs === "number" && options.retryDelayMs > 0
+      ? options.retryDelayMs
+      : 2_000;
+
+  return (async (...args: Parameters<T>): Promise<Awaited<ReturnType<T>>> => {
+    const budgetMs = parseResumeBudgetMs(options?.budgetMs);
+    const deadline = Date.now() + budgetMs;
+
+    for (;;) {
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        throw new DatabaseResumingError();
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), remainingMs);
+
+      const nextArgs = [...args] as unknown[];
+      const secondArg = nextArgs[1];
+      if (secondArg === undefined) {
+        nextArgs[1] = { abortSignal: controller.signal };
+      } else if (typeof secondArg === "object" && secondArg !== null) {
+        nextArgs[1] = {
+          ...(secondArg as Record<string, unknown>),
+          abortSignal: controller.signal,
+        };
+      }
+
+      try {
+        return await rawSend(...nextArgs);
+      } catch (err) {
+        if (controller.signal.aborted) {
+          throw new DatabaseResumingError(undefined, 5, err);
+        }
+        if (isDatabaseResumingError(err)) {
+          const left = deadline - Date.now();
+          if (left <= 1_500) {
+            throw new DatabaseResumingError(undefined, 5, err);
+          }
+          await new Promise((resolve) =>
+            setTimeout(resolve, Math.min(retryDelayMs, left - 1_000)),
+          );
+          continue;
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }) as T;
+}
+
 // Clients initialized outside handler for Lambda container reuse
 const rdsDataClient = new RDSDataClient({
   region: process.env.AWS_REGION ?? "us-east-1",
-  maxAttempts: 5,
+  maxAttempts: 2,
   retryMode: "adaptive",
 });
 
-// Transparently retry Aurora Serverless v2 auto-pause wakeups (DatabaseResumingException)
-const rawRdsSend = rdsDataClient.send.bind(rdsDataClient);
-rdsDataClient.send = (async (...args: Parameters<typeof rawRdsSend>) => {
-  const maxRetries = 6;
-  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-    try {
-      return await (rawRdsSend as (...a: unknown[]) => Promise<unknown>)(...args);
-    } catch (err) {
-      const e = err as { name?: string; message?: string };
-      const isResuming =
-        e?.name === "DatabaseResumingException" ||
-        (typeof e?.message === "string" && e.message.toLowerCase().includes("is resuming"));
-      if (!isResuming || attempt === maxRetries) {
-        throw err;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 2500));
-    }
-  }
-  throw new Error("Aurora resume retry loop exited unexpectedly.");
-}) as typeof rdsDataClient.send;
+// Transparently retry Aurora Serverless v2 auto-pause wakeups within a bounded budget
+rdsDataClient.send = withAuroraResumeRetry(
+  rdsDataClient.send.bind(rdsDataClient),
+) as typeof rdsDataClient.send;
 
 const secretsClient = new SecretsManagerClient({
   region: process.env.AWS_REGION ?? "us-east-1",

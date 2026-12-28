@@ -223,6 +223,7 @@ export class SmartLabelsStack extends cdk.Stack {
       enableDataApi: true,
       serverlessV2MinCapacity: 0,
       serverlessV2MaxCapacity: 4,
+      serverlessV2AutoPauseDuration: cdk.Duration.minutes(15),
       writer: rds.ClusterInstance.serverlessV2("Writer"),
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },

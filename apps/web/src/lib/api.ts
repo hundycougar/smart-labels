@@ -47,6 +47,14 @@ export function setActiveWorkspaceId(workspaceId: string | null): void {
   }
 }
 
+function retryDelayMsFromHeader(headerValue: string | null): number {
+  const sec = headerValue ? Number.parseFloat(headerValue) : Number.NaN;
+  if (Number.isFinite(sec) && sec > 0) {
+    return Math.min(6_000, Math.max(1_500, Math.round(sec * 1_000)));
+  }
+  return 2_500;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getIdToken();
   const wsId = getActiveWorkspaceId();
@@ -59,22 +67,41 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (wsId) {
     headers["X-Workspace-Id"] = wsId;
   }
-  const res = await fetch(`${API_BASE.replace(/\/+$/, "")}${path}`, {
-    ...init,
-    headers: {
-      ...headers,
-      ...((init?.headers as Record<string, string> | undefined) ?? {}),
-    },
-  });
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
+  const method = (init?.method ?? "GET").toUpperCase();
+  const isIdempotent = method === "GET" || method === "HEAD";
+  const url = `${API_BASE.replace(/\/+$/, "")}${path}`;
+  const reqHeaders = {
+    ...headers,
+    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+  };
+
+  for (let attempt = 0; attempt <= 2; attempt += 1) {
+    const res = await fetch(url, {
+      ...init,
+      headers: reqHeaders,
+    });
+    if (res.ok) {
+      return res.json() as Promise<T>;
+    }
+    const errBody = await res.json().catch(() => ({})) as { error?: unknown; code?: unknown };
+    const isDbResuming = res.status === 503 && errBody.code === "DATABASE_RESUMING";
+    const isTransientGateway =
+      isIdempotent && (res.status === 502 || res.status === 503 || res.status === 504);
+
+    if (attempt < 2 && (isDbResuming || isTransientGateway)) {
+      const waitMs = retryDelayMsFromHeader(res.headers.get("Retry-After"));
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      continue;
+    }
+
     throw new Error(
-      typeof (errBody as { error?: unknown }).error === "string"
-        ? (errBody as { error: string }).error
+      typeof errBody.error === "string"
+        ? errBody.error
         : `Request failed (${res.status})`,
     );
   }
-  return res.json() as Promise<T>;
+
+  throw new Error("Request failed after retries");
 }
 
 export const api = {

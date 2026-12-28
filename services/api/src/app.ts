@@ -20,6 +20,7 @@ import {
   type UsageQuotaResponse,
   type WorkspaceRole,
 } from "@smartlabels/shared";
+import { isDatabaseResumingError } from "./db/client.js";
 import type { AdminMetricsProvider } from "./services/adminMetrics.js";
 import type { AiProvider } from "./services/bedrock.js";
 import {
@@ -144,9 +145,37 @@ export function createApp(deps: AppDependencies) {
       origin: deps.localMode ? "*" : [deps.appBaseUrl, ...(deps.extraAllowedOrigins ?? [])],
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: ["Content-Type", "Authorization", "x-dev-user-id", "X-Workspace-Id"],
+      exposeHeaders: ["Retry-After"],
       maxAge: 600,
     }),
   );
+
+  // Lightweight structured request logging (no headers, tokens, emails, or bodies)
+  app.use("*", async (c, next) => {
+    if (c.req.method === "OPTIONS") {
+      return next();
+    }
+    const startedAt = Date.now();
+    await next();
+    const status = c.res.status;
+    if (c.req.method === "GET" && c.req.path === "/health" && status === 200) {
+      return;
+    }
+    const entry = JSON.stringify({
+      event: "http_request",
+      method: c.req.method,
+      path: c.req.path,
+      status,
+      durationMs: Date.now() - startedAt,
+    });
+    if (status >= 500) {
+      console.error(entry);
+    } else if (status >= 400) {
+      console.warn(entry);
+    } else {
+      console.log(entry);
+    }
+  });
 
   const defaultVisionLimit = deps.quotas?.monthlyVisionScans ?? 25;
   const defaultAskLimit = deps.quotas?.monthlyAskQueries ?? 50;
@@ -919,7 +948,33 @@ export function createApp(deps: AppDependencies) {
   });
 
   app.onError((err, c) => {
-    console.error("Unhandled API error:", err);
+    if (isDatabaseResumingError(err)) {
+      console.warn(
+        JSON.stringify({
+          event: "db_resuming_503",
+          method: c.req.method,
+          path: c.req.path,
+          message: err.message,
+        }),
+      );
+      c.header("Retry-After", "5");
+      return c.json(
+        {
+          error: "Database is waking up. Please retry in a few seconds.",
+          code: "DATABASE_RESUMING",
+        },
+        503,
+      );
+    }
+    console.error(
+      JSON.stringify({
+        event: "unhandled_api_error",
+        method: c.req.method,
+        path: c.req.path,
+        name: err.name,
+        message: err.message,
+      }),
+    );
     return c.json(
       { error: deps.localMode ? (err.message || "Internal server error") : "Internal server error" },
       500,
