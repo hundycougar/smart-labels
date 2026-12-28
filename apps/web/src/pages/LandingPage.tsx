@@ -5,7 +5,7 @@ import { getSession, isCognitoConfigured } from "../lib/auth";
 
 const ANDROID_APK_URL =
   (import.meta.env.VITE_ANDROID_APK_URL as string | undefined)?.trim() ||
-  "/downloads/tagmybins-latest.apk?v=1.3.1";
+  "/downloads/tagmybins-latest.apk?v=1.3.2";
 
 interface BinItem {
   id: number;
@@ -245,7 +245,7 @@ export function LandingPage() {
               <div className="ed-hero-actions">
                 <a
                   href={ANDROID_APK_URL}
-                  download="TagMyBins-v1.3.1.apk"
+                  download="TagMyBins-v1.3.2.apk"
                   className="btn btn-dark ed-btn-lg"
                 >
                   <Download size={16} />
@@ -257,7 +257,7 @@ export function LandingPage() {
                 </Link>
               </div>
               <p className="ed-hero-note">
-                Beta v1.3.1 direct APK · Free Avery 5160, 5163, 5164 &amp; 4x6 thermal PDFs
+                Beta v1.3.2 direct APK · Free Avery 5160, 5163, 5164 &amp; 4x6 thermal PDFs
               </p>
             </div>
 
@@ -546,7 +546,7 @@ export function LandingPage() {
             </a>
           </div>
           <div className="ed-footer-links">
-            <a href={ANDROID_APK_URL} download="TagMyBins-v1.3.1.apk">
+            <a href={ANDROID_APK_URL} download="TagMyBins-v1.3.2.apk">
               Android App
             </a>
             <Link to="/studio">Print Studio</Link>
